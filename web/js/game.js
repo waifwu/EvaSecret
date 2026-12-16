@@ -74,10 +74,12 @@ class Game {
   slots(mine) { return [...SLOTS.map((n, i) => ({ n, label: `Slot ${i}` })), ...(mine ? [] : [{ n: CHAPTER, label: 'Start of chapter', own: true }, { n: AUTO, label: 'Autosave', own: true }])].map(s => ({ ...s, save: read(`save${s.n}`, null) })); }
   store(slot, moment) { return write(`save${slot}`, moment) ?? this.writeSystem(); }
   save(slot) { return this.store(slot, this.moment()); }
+  // The tutorial comes before the first chapter, though the script already counts it as that one. Nothing can be saved in the prologue.
+  get tutorial() { const { labels } = this.script, { at } = this.safe; return at >= labels.get('TUTORIAL') && at < labels.get('PROLOGUE'); }
   moment() {
     const { vars, safe, vm } = this, number = vars.table2('CHAPTER_DATA')[vars.get('$chapter') * 10 + 8], line = this.messages.window.runs.map(r => r.text).join('').replace(/\s+/g, ' ');
-    const title = vars.table2('CHAPTER_SUB_TITLE')[vars.get('$chapter') * 4] || (number ? `Chapter ${number}` : 'Prologue');
-    const subject = `${vars.table2('CHAPTER_SUB_TITLE')[vars.get('$chapter') * 4] || title}${vars.get('$chapter_end') ? '\n終了' : ''}`;
+    const title = this.tutorial ? 'Tutorial' : vars.table2('CHAPTER_SUB_TITLE')[vars.get('$chapter') * 4] || (number ? `Chapter ${number}` : 'Prologue');
+    const subject = `${title}${vars.get('$chapter_end') ? '\n終了' : ''}`;
     return { version: 2, date: new Date().toISOString(), subject, title: `${title}${line ? `: ${line.slice(0, 24)}` : ''}`, picture: this.stage.thumbnail(), at: safe.at, args: safe.args, calls: [...vm.calls], items: this.items, style: this.style, skipTo: this.skipTo, vars: vars.dump(0), stage: this.stage.save(), messages: this.messages.save(), sound: this.sound.save(), console: this.stage.console.save() };
   }
   async load(slot) {
@@ -100,9 +102,9 @@ class Game {
       // Text windows
       case 0x1002: messages.clear(); return;
       case 0x1005: messages.window.spacing = a[0]; messages.style(messages.window); return;
-      case 0x100a: messages.open(); return;
+      case 0x100a: return this.text(a[0]); // a word inside a line, such as MAGI
       case 0x100e: messages.window.size = a[0]; messages.style(messages.window); return;
-      case 0x100f: messages.window.color = a[0]; return;
+      case 0x100f: messages.window.color = a[0]; messages.style(messages.window); return;
       case 0x1011: messages.place(a[0], a[1], a[3]); return;
       case 0x1020: messages.current = a[0]; return;
       case 0x1022: messages.open(false); return;
@@ -110,7 +112,7 @@ class Game {
       case 0x1041: messages.turn(true); return;
       case 0x1082: messages.log = []; return; // a new scene starts a new history
       case 0x1103: await this.savable(raw, () => this.pause()); return;
-      case 0x1104: await this.savable(raw, () => this.pause()); messages.add(messages.window, '\n', messages.window.color); messages.record('\n', true); return;
+      case 0x1104: await this.savable(raw, () => this.pause()); messages.add(messages.window, '\n'); messages.record('\n', true); return;
       case 0x1105: await this.savable(raw, () => this.pause()); messages.clear(); return;
       case 0x1108: messages.window.prompt = a; return;
       case 0x1101: return this.sleep(a[0], { click: true });
@@ -128,17 +130,17 @@ class Game {
       case 0x16a2: this.rect = a; return;
       case 0x16a0: return this.movie(a[0]);
       // Sound
-      case 0x1601: sound.effect(a[0], a[1]); return;
+      case 0x1601: sound.effect(a[1].startsWith('!') ? 'ui' : a[0], a[1]); return; // the system's own sounds share a channel with the menus, not with the scene's effects
       case 0x1602: sound.stop(`se${a[0]}`); return;
-      case 0x1605: await this.wait(done => { sound.ended(`se${a[0]}`).then(done); }, { click: true }); return;
+      case 0x1605: await this.wait(done => { sound.ended(`se${a[0]}`).then(done); }, { click: true }); if (still()) sound.stop(`se${a[0]}`); return;
       case 0x1620: { const clip = this.voices[parseInt(a[0], 10)]; if (clip && !this.fast) sound.play('voice', 'voice', `VOICE/${clip}.adx`); else sound.stop('voice'); return; }
       case 0x1621: await this.wait(done => { sound.ended('voice').then(done); }, { click: true }); if (still()) sound.stop('voice'); return;
       case 0x1681: sound.music(a[0]); return;
-      case 0x1682: { const [flags = 0, ms = 500] = a, fade = flags & 2 ? ms : 0; sound.stop('music', fade); return flags & 4 ? undefined : this.sleep(fade); }
+      case 0x1682: { const [flags = 0, ms = 500] = a, fade = flags & 2 ? ms : 0, playing = sound.playing.has('music'); sound.stop('music', fade); return playing && !(flags & 4) ? this.sleep(fade) : undefined; }
       // Strings
       case 0x1801: put(a[1]); return;
       case 0x1802: this.result(a[0] === a[1] ? 0 : 1); return;
-      case 0x1803: this.result(a[0] === '' ? 0 : 1); return;
+      case 0x1803: this.result(a[0].length); return;
       case 0x1804: put(''); return;
       case 0x1805: put(a[0] + a[1]); return;
       case 0x1807: { let i = 2; put(String(a[1]).replace(/%(0?)(\d*)([ds])/g, (_, zero, width) => String(a[i++] ?? '').padStart(+width || 0, zero || ' '))); return; }

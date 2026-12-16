@@ -24,16 +24,16 @@ export class Messages {
   style(w) {
     const [x, y, width] = w.box, size = w.size * 24 / 26, s = w.el.style;
     for (const [k, v] of Object.entries({ x, y, w: width, size, line: size * w.spacing / 100 })) s.setProperty(`--${k}`, v);
+    s.color = `#${w.color.toString(16).padStart(6, '0')}`; // a window has one colour, also for the text already in it: this is how a speaker who falls silent turns grey
   }
   clear(w = this.window) { w.runs = []; w.el.replaceChildren(); }
-  add(w, raw, color) {
-    const text = plain(raw);
-    const last = w.runs.at(-1); if (last?.color === color) last.text += text; else w.runs.push({ text, color });
-    const span = document.createElement('span'); span.style.color = `#${color.toString(16).padStart(6, '0')}`; span.textContent = text; w.el.append(span); return span;
+  add(w, raw) {
+    const text = plain(raw), last = w.runs.at(-1); if (last) last.text += text; else w.runs.push({ text });
+    const span = document.createElement('span'); span.textContent = text; w.el.append(span); return span;
   }
   // Puts the whole line on the page at once and uncovers it letter by letter, so translators see full sentences.
   print(raw, msPerLetter, done) {
-    const text = plain(raw), w = this.window; this.record(text, w.runs.length > 0); this.open(); const node = this.add(w, text, w.color).firstChild;
+    const text = plain(raw), w = this.window; this.record(text, w.runs.length > 0); this.open(); const node = this.add(w, text).firstChild;
     if (!highlights || !msPerLetter || !node) { done(); return () => {}; }
     const range = new Range(), start = performance.now(), end = () => { clearTimeout(timer); highlights.delete('unread'); }; let timer;
     const step = () => {
@@ -45,7 +45,7 @@ export class Messages {
   save() { return { display: this.display, current: this.current, windows: this.windows.map(({ el, ...w }) => w) }; }
   restore(s) {
     this.display = s.display; this.current = s.current; highlights?.delete('unread');
-    s.windows.forEach((d, i) => { const w = this.windows[i], runs = d.runs; Object.assign(w, d, { runs: [] }); w.el.replaceChildren(); for (const r of runs) this.add(w, r.text, r.color); this.style(w); }); this.refresh();
+    s.windows.forEach((d, i) => { const w = this.windows[i], runs = d.runs; Object.assign(w, d, { runs: [] }); w.el.replaceChildren(); for (const r of runs) this.add(w, r.text); this.style(w); }); this.refresh();
     this.log = []; for (const w of this.windows) if (this.on(this.windows.indexOf(w)) && w.runs.length) this.record(w.runs.map(r => r.text).join(''), false); // a loaded game starts its history with the line on screen
   }
 }

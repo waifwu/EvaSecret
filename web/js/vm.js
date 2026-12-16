@@ -39,7 +39,10 @@ export class Vars {
   constructor(table) {
     this.table = table; this.names = new Map(table.vars.map(v => [v.name, v])); this.v = {};
     for (const v of table.vars) if (v.init !== undefined) this.write(v.scope, v.type, v.at, v.type === 'string' ? v.init : Number(v.init));
-    for (const c of table.consts) c.values.forEach((x, i) => this.write(2, c.type, c.at + i, x));
+    for (const c of table.consts) {
+      while (c.values.length < c.size) c.values.push(c.type === 'string' ? '' : 0); // the compiled script leaves out the zeros at the end of a table
+      c.values.forEach((x, i) => this.write(2, c.type, c.at + i, x));
+    }
   }
   slot(scope, type) { return (this.v[scope + type] ??= new Map()); }
   read(scope, type, n) {
@@ -77,7 +80,8 @@ export class VM {
       }
       switch (op) {
         case 0x01: await wait(this.host.text(str())); break;
-        case 0x02: case 0x0f: S.push(str()); break;
+        case 0x02: S.push(str()); break;
+        case 0x0f: str(); break;
         case 0x03: case 0x13: S.push(i32()); break;
         case 0x04: pop(); break;
         case 0x05: { const id = i32(), from = this.marks.pop() ?? S.length, args = S.splice(from); await wait(this.host.command(id, args)); break; }
@@ -87,7 +91,7 @@ export class VM {
         case 0x09: { const to = i32(); if (this.num(pop())) this.pc = to; break; }
         case 0x0a: { const to = i32(); this.calls.push(this.pc); this.pc = to; break; }
         case 0x0b: case 0x14: case 0x20: case 0x21: case 0x22: i32(); break;
-        case 0x0c: i32(); i32(); break;
+        case 0x0c: { i32(); const skip = i32(); this.pc += skip; break; }
         case 0x0d: { const b = this.num(pop()); S.push(this.num(S[S.length - 1]) === b ? 1 : 0); break; }
         case 0x0e: if (!this.calls.length) { this.stopped = true; break; } this.pc = this.calls.pop(); break;
         case 0x15: this.goto(this.value(pop())); break;

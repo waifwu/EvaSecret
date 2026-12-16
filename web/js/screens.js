@@ -48,9 +48,14 @@ export class Screens {
   // Browsers send no focus event while their window is in the background, so the art is told by hand which item is selected.
   settle(node) { setTimeout(() => { const f = document.activeElement; if (!document.hasFocus() && node.contains(f)) f.onfocus?.(); }); }
   // A canvas in game pixels, painted again for every frame while it is on the page.
-  board(paint) {
-    const c = place(el('canvas', { width: 640, height: 448, ariaHidden: 'true' }), 0, 0, 640, 448), x = c.getContext('2d'); let last = performance.now(), seen = false;
-    const loop = now => { if (c.isConnected) seen = true; else if (seen) return; const ticks = clamp((now - last) / TICK, 0, 30); last = now; x.clearRect(0, 0, 640, 448); paint(x, this.calm ? 0 : ticks); requestAnimationFrame(loop); }; requestAnimationFrame(loop); return c;
+  board(paint, w = 640, h = 448) {
+    const c = place(el('canvas', { width: w, height: h, ariaHidden: 'true' }), 0, 0, w, h), x = c.getContext('2d'); let last = performance.now(), seen = false;
+    const loop = now => { if (c.isConnected) seen = true; else if (seen) return; const ticks = clamp((now - last) / TICK, 0, 30); last = now; x.clearRect(0, 0, w, h); paint(x, this.calm ? 0 : ticks); requestAnimationFrame(loop); }; requestAnimationFrame(loop); return c;
+  }
+  // One picture of a sprite. If its animation never ends, as with changing backgrounds and the glow of a selected item, it is painted again for every frame while `on` says so, each time from the start.
+  art(sprite, n, on = () => true) {
+    const f = sprite.frames[n]; if (!sprite.anims?.[n]?.some(([op]) => op === 2)) return Object.assign(f.img.cloneNode(), { alt: '' });
+    let reel = null; return this.board((x, t) => { if (!on()) { reel = null; return; } reel ??= new Reel(sprite, n); reel.advance(t); reel.draw(x, -f.x, -f.y); }, f.w, f.h);
   }
   zone(x, y, w, h, label, pick, aim) {
     const b = place(el('button', { type: 'button', className: aim ? 'zone' : 'zone bare' }), x, y, w, h); b.setAttribute('aria-label', label); b.lang = 'en'; b.onclick = pick;
@@ -60,10 +65,10 @@ export class Screens {
   words(text, x, y, size, line, color, className = '') { const p = el('p', { className: `words ${className}`, textContent: text }); for (const [k, v] of Object.entries({ x, y, size, line })) p.style.setProperty(`--${k}`, v); p.style.color = color; return p; }
   click(n) { this.game.sound.click(n); }
   load(...names) { return this.game.current(Promise.all(names.map(n => this.game.art.load(n)))); }
-  image(sprite, frame, x, y) { const f = sprite.frames[frame], i = f.img.cloneNode(); i.alt = ''; return place(i, x + f.x, y + f.y, f.w, f.h); }
+  image(sprite, n, x, y) { const f = sprite.frames[n]; return place(this.art(sprite, n), x + f.x, y + f.y, f.w, f.h); }
   button(sprite, normal, selected, x, y, label, pick, sound = 2) {
     const f = sprite.frames[normal], b = this.zone(x + f.x, y + f.y, f.w, f.h, label, () => { this.click(sound); pick(); }, () => { if (this.lit && this.lit !== b) this.click(1); this.lit?.classList.remove('lit'); this.lit = b; b.classList.add('lit'); }); b.className = 'art at';
-    b.append(Object.assign(f.img.cloneNode(), { alt: '', className: 'normal' }), Object.assign(sprite.frames[selected].img.cloneNode(), { alt: '', className: 'selected' })); return b;
+    const look = (n, name, on) => { const a = this.art(sprite, n, on); a.className = name; return a; }; b.append(look(normal, 'normal'), look(selected, 'selected', () => this.lit === b)); return b;
   }
 
   async title(start = 0) {
@@ -167,7 +172,7 @@ export class Screens {
   // Extra: every event picture seen so far, twelve to a page.
   async album() {
     const { game } = this, { list } = game.album, [bg, tags, bits, grid] = await this.load('AL_00', 'AL_02', 'AL_01', 'AL_03'), node = el('div'), pages = Math.ceil(list.length / 12), seen = i => game.album.seen.has(list[i][0]);
-    let page = 0, at = 0, small = [], open = null, pressed = null, pulse = 0; const put = (x, s, f, px, py) => { const g = s.frames[f]; x.drawImage(g.img, px + g.x, py + g.y); }, spot = k => [128 + 128 * (k % 4), 133 + 100 * Math.floor(k / 4)], count = () => Math.min(12, list.length - page * 12);
+    let page = 0, at = 0, small = [], open = null, pressed = null, pulse = 0; const back = new Reel(bg, 0), put = (x, s, f, px, py) => { const g = s.frames[f]; x.drawImage(g.img, px + g.x, py + g.y); }, spot = k => [128 + 128 * (k % 4), 133 + 100 * Math.floor(k / 4)], count = () => Math.min(12, list.length - page * 12);
     const fetch_ = async () => { const p = page, pics = await Promise.all(Array.from({ length: count() }, (_, k) => (seen(p * 12 + k) ? game.art.load(list[p * 12 + k][1]) : null))); if (p === page) small = pics; };
     const digits = (x, n, tens, ones) => { if (n > 9) put(x, tags, 10 + Math.floor(n / 10), tens, 58); put(x, tags, 10 + n % 10, ones, 58); };
     await fetch_();
@@ -189,7 +194,7 @@ export class Screens {
         if (to >= n) to = dir === 'left' ? n - 1 : dir === 'right' ? row : dir === 'up' ? to - 4 * Math.ceil((to - n + 1) / 4) : to % 4; if (to !== at) { this.click(1); at = to; } focus();
       };
       node.append(this.board((x, t) => {
-        put(x, bg, 0, 0, 0); put(x, grid, 0, 320, 233); put(x, tags, 0, 32, 8); put(x, tags, pressed === 'before' ? 3 : page ? 1 : 2, 163, 396); put(x, tags, pressed === 'after' ? 6 : page < pages - 1 ? 4 : 5, 381, 396); put(x, tags, pressed === 'leave' ? 8 : 7, 264, 396); put(x, tags, 9, 482, 40); digits(x, page + 1, 542, 558); digits(x, pages, 586, 602);
+        back.advance(t); back.draw(x, 0, 0); put(x, grid, 0, 320, 233); put(x, tags, 0, 32, 8); put(x, tags, pressed === 'before' ? 3 : page ? 1 : 2, 163, 396); put(x, tags, pressed === 'after' ? 6 : page < pages - 1 ? 4 : 5, 381, 396); put(x, tags, pressed === 'leave' ? 8 : 7, 264, 396); put(x, tags, 9, 482, 40); digits(x, page + 1, 542, 558); digits(x, pages, 586, 602);
         pulse = (pulse + t * 0.05) % 2;
         for (let k = 0; k < count(); k++) {
           const [px, py] = spot(k), s = small[k], have = seen(page * 12 + k); x.save(); if (k !== at) x.filter = 'brightness(.75)'; if (s) put(x, s, 0, px, py); else if (!have) put(x, bits, 0, px, py); x.restore();
