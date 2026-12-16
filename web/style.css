@@ -1,0 +1,86 @@
+/* The game's own lettering, made from its font file by tools/make_font.py. */
+@font-face { font-family: "Game letters"; src: url("assets/letters.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+/* Colours are the game's own: its warm text colour and the orange of its card screen, on black. */
+:root { --ink: #ffd491; --mark: #ff7a1f; --ground: #000; --panel: #17130f; --line: #5c4a33; --letters: "Game letters", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--ground); color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; }
+main { container-type: size; display: grid; place-items: center; min-height: 0; }
+[hidden] { display: none !important; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* The stage is 640 by 448 game pixels; --u is the size of one of them. */
+#stage, #intro { grid-area: 1 / 1; width: min(100cqw, 100cqh * 640 / 448); aspect-ratio: 640 / 448; }
+#stage { container-type: inline-size; position: relative; overflow: hidden; user-select: none; }
+#stage > * { --u: calc(100cqw / 640); --rim: drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000); } /* --rim: the soft black edge of the game's letters. A filter, so letters still hidden have none */
+.at { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+#picture, #next, #screens, .screen { position: absolute; inset: 0; width: 100%; height: 100%; }
+#next { background: none; border: 0; padding: 0; }
+#next:focus-visible { outline-offset: -2px; }
+#movie { background: #000; object-fit: fill; }
+#text, #screens { pointer-events: none; }
+.screen { pointer-events: auto; }
+
+.message { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) + 24 - var(--line) / 2 - var(--size) / 2) * var(--u)); width: calc((640 - var(--x)) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); white-space: pre-wrap; line-break: strict; letter-spacing: calc(2 * var(--u)); filter: var(--rim); pointer-events: auto; user-select: text; cursor: pointer; }
+::highlight(unread) { color: transparent; }
+
+.screen > div { position: absolute; inset: 0; }
+.screen > div:focus { outline: none; }
+.screen img, .screen canvas, .screen video { display: block; pointer-events: none; }
+.screen video { object-fit: fill; }
+.screen button { padding: 0; border: 0; background: none; }
+.art > * { width: 100%; height: 100%; }
+.art .selected, .art.lit .normal { display: none; }
+.screen .art.lit .selected { display: block; }
+.screen :is(.art, .zone:not(.bare), .choice):focus-visible { outline: none; } /* the art's own selected look marks the focus */
+/* Story choices: the game's own colours. Letters are 22 pixels with 2 between them. */
+.choice { font: 600 calc(22 * var(--u)) / 1 var(--letters); letter-spacing: calc(2 * var(--u)); color: #eba794; white-space: nowrap; overflow: hidden; }
+.screen .choice.lit { color: #fff; background: #c18979; }
+/* Text the program writes itself. --y is the line the letters stand on. */
+.words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre; pointer-events: none; filter: var(--rim); }
+/* English help that the game itself does not have. */
+.caption, .note { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.6; color: var(--ink); text-shadow: 0 0 calc(3 * var(--u)) #000, 0 0 calc(3 * var(--u)) #000; pointer-events: none; }
+.caption { text-align: right; }
+.note { text-align: center; font-size: calc(13 * var(--u)); }
+
+/* The history: letters of 20 pixels on lines of 22, starting 80 from the left, over a shade from a quarter to full black. */
+.history { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.25), #000); cursor: pointer; }
+.history:focus-visible { outline: none; } /* it fills the screen, so there is nothing else to confuse it with */
+.history .lines { box-sizing: border-box; margin: calc(11 * var(--u)) 0 0; height: calc(396 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(80 * var(--u)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 600 calc(20 * var(--u)) / calc(22 * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre-wrap; filter: var(--rim); user-select: text; }
+
+#intro { display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; }
+#intro p { margin: 0; max-width: 34ch; }
+#intro img { max-width: 100%; height: auto; }
+#begin { min-width: 10rem; padding: 0.75rem 1.5rem; border: 0; border-radius: 4px; background: var(--mark); color: #000; font-weight: 700; }
+#begin:disabled { background: var(--line); color: var(--ink); }
+#problem { position: absolute; inset: auto 1rem 1rem; padding: 1rem; background: var(--panel); border: 1px solid var(--mark); user-select: text; }
+#problem p { margin: 0 0 0.75rem; }
+
+#tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; padding: 0.25rem; }
+#tools button, #problem button, dialog button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid transparent; border-radius: 4px; background: none; }
+#tools button:hover, #problem button, dialog button:hover:not(:disabled) { border-color: var(--line); }
+#tools button:disabled { opacity: 0.45; }
+#tools button:disabled:hover { border-color: transparent; }
+#tools [aria-pressed="true"] { background: var(--ink); color: #000; }
+#tools[inert] { visibility: hidden; }
+@media (min-aspect-ratio: 16 / 10) { body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto; } #tools { flex-flow: column; align-items: stretch; } #tools button { text-align: left; } }
+
+dialog { width: min(46rem, 100vw - 2rem); max-height: min(44rem, 100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+dialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+dialog h2 { margin: 0; font-size: 1.25rem; }
+dialog footer { margin-top: 1.25rem; }
+dialog .close, dialog footer button { border-color: var(--line); }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.slots button { display: grid; width: 100%; height: 100%; align-content: start; gap: 0.15rem; padding: 0.5rem; text-align: left; border-color: var(--line); }
+.slots button:disabled { opacity: 0.45; }
+.slots img { width: 100%; height: auto; aspect-ratio: 640 / 448; background: #000; }
+.slots span, .slots time { font-size: 0.875rem; overflow-wrap: anywhere; }
+.options { display: grid; grid-template-columns: auto minmax(0, 1fr) 4ch; gap: 1rem; align-items: center; margin-top: 1rem; }
+.options input { accent-color: var(--mark); width: 100%; min-height: 1.5rem; }
+.options select { min-height: 2.75rem; padding: 0 0.5rem; background: #000; border: 1px solid var(--line); border-radius: 4px; }
+.options output { font-variant-numeric: tabular-nums; text-align: right; }

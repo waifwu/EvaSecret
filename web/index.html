@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Secret of Evangelion</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/game.js"></script>
+</head>
+<body>
+<main>
+  <h1 class="unseen">シークレット オブ エヴァンゲリオン</h1>
+  <div id="stage" inert>
+    <canvas id="picture" aria-hidden="true"></canvas>
+    <button id="next" type="button" lang="en" aria-label="Next line"></button>
+    <div id="text" role="log" aria-label="Dialogue" aria-live="polite"></div>
+    <video id="movie" class="at" playsinline hidden></video>
+    <div id="screens"></div>
+    <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
+  </div>
+  <div id="intro" lang="en">
+    <img src="assets/images/RS02.png" width="288" height="128" alt="Secret of Evangelion" fetchpriority="high">
+    <button id="begin" type="button" disabled>Loading…</button>
+    <p id="intro-note">Click, tap or press Enter for the next line. Hold Ctrl to fast-forward.</p>
+  </div>
+</main>
+<nav id="tools" aria-label="Game controls" lang="en" inert>
+  <button id="auto" type="button" aria-pressed="false">Auto</button>
+  <button id="skip" type="button" aria-pressed="false">Fast-forward</button>
+  <button id="scene" type="button" hidden>Skip scene</button>
+  <button id="log" type="button">Log</button>
+  <button id="hide" type="button" aria-pressed="false" disabled>Hide text</button>
+  <button id="save" type="button">Save</button>
+  <button id="load" type="button">Load</button>
+  <button id="options" type="button">Options</button>
+  <button id="full" type="button">Full screen</button>
+</nav>
+</body>
+</html>

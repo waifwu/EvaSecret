@@ -1,0 +1,8 @@
+# Game files from the disc. They are copyrighted: never upload them.
+web/assets/
+web/data/
+data_bin/
+disc/
+decompiled/
+
+.DS_Store

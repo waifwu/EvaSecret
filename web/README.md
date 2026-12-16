@@ -1,0 +1,47 @@
+# Secret of Evangelion in the browser
+
+A web player that runs the game's own script with its original pictures, voices, music and videos.
+
+## Play
+
+```bash
+node web/serve.mjs
+```
+
+Then open <http://localhost:8137> in Chrome or another Chromium browser; Safari and Firefox are untested. The server only answers this computer.
+
+The `assets` and `data` folders hold copyrighted game files taken from your own disc. Keep them to yourself: don't upload this folder or put it on a public site.
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Next line, finish the current line | Click, tap, Enter or Space |
+| Menus and the map | Arrow keys and Enter, or the mouse; the wheel turns the list of places and the row of saves |
+| System menu on the map | Escape, or click SYSTEM MENU |
+| Album pages | Page Up and Page Down, or the buttons in the picture |
+| Earlier lines of the scene | Page Up, the up arrow, wheel up, or the Log button; Escape or a click closes it |
+| Hide the text to see the picture | H, or the Hide text button; the next click brings it back |
+| Fast-forward | Hold Ctrl, or the Fast-forward button |
+| Save | On the map and after a chapter with the game's own screen. The Save button below the picture works at any line of text too. The map also saves by itself, and the first map of each chapter has its own save |
+
+Saves and settings stay in this browser, under this address. Clearing the browser's site data deletes them. Saves from the first version of this player still load.
+
+The scenario chart and the picture album fill up as you play. They are written with every save, so after an ending the game asks whether to save them, as the original does.
+
+## What is original and what is rebuilt
+
+- **Runs from the disc's data:** the whole script, pictures, sprite animations, voices, sound effects, music with its loop points, and videos (converted to MP4).
+- **Rebuilt from the game program, with its positions, speeds and sounds:** title with its moving sea, mode menu, Extra menu (scenario chart and picture album), story map, list of places, move counter, relationship gauges, chapter result, options, the save and load row, question boxes, choice boxes, the history of earlier lines and hiding the message window. The starting volumes are the game's own.
+- **Lettering:** the game's own font, traced into `assets/letters.ttf`.
+- **New, not from the game:** the button bar with Auto and its own save, load and options windows, the autosave and start-of-chapter slots 20 and 21 in the load row, and the small English help: place names and translated questions.
+- **Left out on purpose:** the memory card checks and their messages, which have no meaning in a browser.
+- **Slightly different:** the history also works in the tutorial and prologue, where the original switches it off.
+- **On the disc but never used by the finished game, so not here either:** 32 videos, the place information pictures, an older save screen, an older chart, and the developers' test menu.
+
+## Files
+
+- `js/vm.js` runs the compiled script `data/SOE.G2`; `js/game.js` answers its commands.
+- `js/stage.js` and `js/art.js` draw the picture, `js/messages.js` the text, `js/console.js` the map, gauges, result and chart, `js/screens.js` the menus, `js/sound.js` and `js/adx.js` the sound.
+- `tools/build_data.py`, `tools/convert_movies.sh` and `tools/make_font.py` made the tables, `assets/movie` and `assets/letters.ttf` from `data_bin`. `tools/program_tables.py` read `data/map.json` and `data/chart.json` from the game program, `disc/SLPM_665.69`. `data/places.json`, the English place names, was written by hand.
+- `test/headless.mjs` plays the script without a browser; `test/adx.mjs` compares the sound decoder with ffmpeg; `test/soak.js` plays the whole game by itself in the browser.
