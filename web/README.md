@@ -12,6 +12,12 @@ Then open <http://localhost:8137> in Chrome or another Chromium browser; Safari 
 
 The `assets` and `data` folders hold copyrighted game files taken from your own disc. Keep them to yourself: don't upload this folder or put it on a public site.
 
+## Language
+
+The story is in English: every line, choice, chapter title and place sign, the cards between scenes and the tutorial's labels. Voices stay Japanese. Options > Story language switches to the original Japanese text and back, starting with the next line, and saves work in both languages.
+
+Lettering that is part of a picture stays as it is, with the English next to it.
+
 ## Controls
 
 | Action | How |
@@ -34,7 +40,7 @@ The scenario chart and the picture album fill up as you play. They are written w
 - **Runs from the disc's data:** the whole script, pictures, sprite animations, voices, sound effects, music with its loop points, and videos (converted to MP4).
 - **Rebuilt from the game program, with its positions, speeds and sounds:** title with its moving sea, mode menu, Extra menu (scenario chart and picture album), story map, list of places, move counter, relationship gauges, chapter result, options, the save and load row, question boxes, choice boxes, the history of earlier lines and hiding the message window. The starting volumes are the game's own.
 - **Lettering:** the game's own font, traced into `assets/letters.ttf`.
-- **New, not from the game:** the button bar with Auto and its own save, load and options windows, the autosave and start-of-chapter slots 20 and 21 in the load row, and the small English help: place names and translated questions.
+- **New, not from the game:** the button bar with Auto and its own save, load and options windows, the autosave and start-of-chapter slots 20 and 21 in the load row, the English translation, and the small English help. English letters are a little smaller than the Japanese ones and stand on four lines instead of three, and letters appear twice as fast, because English needs more of them.
 - **Left out on purpose:** the memory card checks and their messages, which have no meaning in a browser.
 - **Slightly different:** the history also works in the tutorial and prologue, where the original switches it off.
 - **On the disc but never used by the finished game, so not here either:** 32 videos, the place information pictures, an older save screen, an older chart, and the developers' test menu.
@@ -44,4 +50,5 @@ The scenario chart and the picture album fill up as you play. They are written w
 - `js/vm.js` runs the compiled script `data/SOE.G2`; `js/game.js` answers its commands.
 - `js/stage.js` and `js/art.js` draw the picture, `js/messages.js` the text, `js/console.js` the map, gauges, result and chart, `js/screens.js` the menus, `js/sound.js` and `js/adx.js` the sound.
 - `tools/build_data.py`, `tools/convert_movies.sh` and `tools/make_font.py` made the tables, `assets/movie` and `assets/letters.ttf` from `data_bin`. `tools/program_tables.py` read `data/map.json` and `data/chart.json` from the game program, `disc/SLPM_665.69`. `data/places.json`, the English place names, was written by hand.
+- `data/en.json` is the translation, stored by each text's place in the script, so the script itself is unchanged. Without this file the player runs in Japanese. To change a line, edit `data_bin/translation/en/NN.tsv` (one file per chapter) and run `python3 data_bin/translation/build_en.py`, which first checks that no text is missing, that each one fits its window and the game's lettering, and that common names are spelled one way. Names, terms and style are in `data_bin/translation/guide.md`.
 - `test/headless.mjs` plays the script without a browser; `test/adx.mjs` compares the sound decoder with ffmpeg; `test/soak.js` plays the whole game by itself in the browser.

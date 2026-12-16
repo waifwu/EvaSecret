@@ -22,8 +22,8 @@ export class Messages {
   open(visible = true) { this.window.visible = visible; if (visible) this.display = true; this.refresh(); }
   place(x, y, width) { const w = this.window; w.box = [x, y, width || 640]; this.style(w); }
   style(w) {
-    const [x, y, width] = w.box, size = w.size * 24 / 26, s = w.el.style;
-    for (const [k, v] of Object.entries({ x, y, w: width, size, line: size * w.spacing / 100 })) s.setProperty(`--${k}`, v);
+    const [x, y, width] = w.box, [size, line] = this.english ? [w.size * 20.5 / 24, w.size * 23 / 24] : [w.size * 24 / 26, w.size * 24 / 26 * w.spacing / 100], s = w.el.style; // English: four lines where the original has three
+    for (const [k, v] of Object.entries({ x, y, w: width, size, line })) s.setProperty(`--${k}`, v);
     s.color = `#${w.color.toString(16).padStart(6, '0')}`; // a window has one colour, also for the text already in it: this is how a speaker who falls silent turns grey
   }
   clear(w = this.window) { w.runs = []; w.el.replaceChildren(); }

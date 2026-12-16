@@ -170,7 +170,7 @@ class Chart extends Part {
       const n = this.node(i), r = this.marks[i][i === this.chosen ? 1 : 0]; r.advance(ticks); if (!n.chapter) continue;
       const [tint, alpha] = i === this.at ? [2, 1] : i === this.chosen ? [1, 1] : this.open_(i) ? [1, 0.7] : [0.2, 0.5]; r.draw(ctx, n.x, n.y, { alpha: this.alpha * alpha, tint: [tint, tint, tint] });
     }
-    this.title?.draw(ctx, 328, 16, { alpha: this.alpha });
+    if (this.title) { this.title.draw(ctx, 328, 16, { alpha: this.alpha }); this.owner.game.stage.note(this.title, this.alpha); }
   }
 }
 

@@ -9,10 +9,10 @@ const frames = n => n * TICK, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'before', PageDown: 'after' };
 // Every question the game asks here starts on "No", except the two about system data.
 const ASK = {
-  title: { text: 'タイトルへ戻りますか？', note: 'Go back to the title screen?', x: 208, start: 1 },
-  system: { text: 'システムデータをセーブしますか？', note: 'Save the system data? It holds the scenario chart and the picture album.', x: 160, start: 0 },
-  warn: { text: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', note: 'Without saving, what you unlocked in Extra will be lost. Save?', x: 140, start: 0 },
-  save: { text: 'セーブしますか？', note: 'Save here?' }, over: { text: 'セーブデータを上書きしますか？', note: 'Replace this save?' }, load: { text: 'セーブデータをロードしますか？', note: 'Load this save?' },
+  title: { text: 'タイトルへ戻りますか？', en: 'Go back to the title screen?', note: 'Go back to the title screen?', x: 208, start: 1 },
+  system: { text: 'システムデータをセーブしますか？', en: 'Save the system data?', more: 'It holds the scenario chart and the picture album.', note: 'Save the system data? It holds the scenario chart and the picture album.', x: 160, start: 0 },
+  warn: { text: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', en: 'Without saving the system data,\nwhat you unlocked in Extra is lost.\nSave it?', note: 'Without saving, what you unlocked in Extra will be lost. Save?', x: 140, start: 0 },
+  save: { text: 'セーブしますか？', en: 'Save here?', note: 'Save here?' }, over: { text: 'セーブデータを上書きしますか？', en: 'Replace this save?', note: 'Replace this save?' }, load: { text: 'セーブデータをロードしますか？', en: 'Load this save?', note: 'Load this save?' },
 };
 // Options, as the program lists them: name, its steps (loudness in percent, or 60ths of a second per letter), and the art of each step.
 const LOUD = ['silent', 'quiet', 'normal', 'loud'];
@@ -113,12 +113,12 @@ export class Screens {
 
   // A question box. Answers 0 for yes and 1 for no. The small English line underneath is not from the game.
   async box(kind, host) {
-    const [art] = await this.load('W_DIALG'), q = ASK[kind], lines = q.text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.note });
+    const [art] = await this.load('W_DIALG'), q = ASK[kind], { english } = this.game, text = english ? q.en : q.text, lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.note });
     const top = own ? (lines === 1 ? 144 : 134) : (448 - rows * 26 - 92) * 0.45, end = top + 46 + 26 * rows, y = end - (own ? 16 : 13), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
     node.append(this.board((x, t) => {
       x.drawImage(art.frames[0].img, 77, top); for (let i = 0; i < rows; i++) x.drawImage(art.frames[1].img, 77, top + 46 + 26 * i); x.drawImage(art.frames[2].img, 77, end);
       for (const [i, px] of [[side.at_ ? 0 : 1, 260], [side.at_ ? 3 : 2, 380]]) { reels[i].advance(t); reels[i].draw(x, px, y); }
-    }), own ? this.words(q.text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf') : this.words(q.text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'), place(el('p', { className: 'note', lang: 'en', textContent: q.note }), 40, end + 50, 560, 40));
+    }), own ? this.words(text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf', english ? 'middle' : '') : this.words(text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'), place(el('p', { className: 'note', lang: 'en', textContent: english ? q.more ?? '' : q.note }), 40, end + 50, 560, 40));
     const build = done => {
       const pick = i => { this.click(i ? 3 : 2); done(i); }, aim = i => { if (side.at_ !== undefined && side.at_ !== i) this.click(1); side.at_ = i; };
       side.push(this.zone(224, y - 14, 72, 29, 'Yes', () => pick(0), () => aim(0)), this.zone(344, y - 14, 72, 29, 'No', () => pick(1), () => aim(1))); node.append(...side);
@@ -275,12 +275,13 @@ export class Screens {
       i.oninput = () => { game.sound.volume(kind, i.value / 100); out.textContent = `${i.value}%`; game.remember(); }; i.onchange = () => { if (kind === 'effects') game.sound.click(2); }; row(label, i, out);
     }
     const speed = el('select'); for (const [v, t] of [[4, 'Slow'], [2, 'Normal'], [0, 'All at once']]) speed.append(el('option', { value: v, textContent: t, selected: game.settings.speed === v })); speed.onchange = () => { game.settings.speed = +speed.value; game.remember(); }; row('Text speed', speed);
+    if (game.translation) { const tongue = el('select'); for (const [v, t] of [['en', 'English'], ['ja', 'Japanese']]) tongue.append(el('option', { value: v, textContent: t, selected: game.settings.language === v })); tongue.onchange = () => { game.speak(tongue.value); game.remember(); }; row('Story language', tongue, el('span', { textContent: '' })); form.append(el('p', { textContent: 'A new language starts with the next line.' })); }
     const quit = el('button', { type: 'button', textContent: 'Back to title screen' }), d = this.dialog('Options', form, el('footer', {}, quit)); quit.onclick = () => { d.close(); game.toTitle(); };
   }
   // The game's own history: 18 lines over a shade that darkens towards the bottom, moved a line at a time.
   history() {
     const open = document.querySelector('dialog[open]'), again = open?.classList.contains('history'); open?.close(); if (again) return;
-    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), d = el('dialog', { className: 'history', tabIndex: 0 }, lines); d.setAttribute('aria-label', 'Earlier lines'); if (!log.length) lines.lang = 'en';
+    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), d = el('dialog', { className: 'history', tabIndex: 0 }, lines); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = !log.length || this.game.english ? 'en' : 'ja';
     const by = n => { lines.scrollTop += n * lines.clientHeight / 18; };
     d.onkeydown = e => {
       const n = { ArrowUp: -1, ArrowDown: 1, PageUp: -17, PageDown: 17 }[e.key]; if (n) { e.preventDefault(); e.stopPropagation(); by(n); } else if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); d.close(); }
