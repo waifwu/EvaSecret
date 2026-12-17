@@ -5,11 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Secret of Evangelion</title>
+<!-- The icon is cut from the game's own picture once the page runs (js/icon.js); until then none, so the browser asks for no favicon.ico. -->
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="front.css">
 <script type="module" src="js/game.js"></script>
+<!-- The scripts game.js imports, however deep, named here so that the browser asks for them all at once as it reads the page, and not
+     a round of imports at a time. The data and the Japanese font game.js then loads are left out: they are 3.5 MB to the main page's
+     400 KB of pictures, and asked for this early they slowed the main page for little or no gain (README.md, "Starting up").
+     test/preload.mjs checks that the list is complete. -->
+<link rel="modulepreload" href="js/front.js">
+<link rel="modulepreload" href="js/messages.js">
+<link rel="modulepreload" href="js/prefetch.js">
+<link rel="modulepreload" href="js/screens.js">
+<link rel="modulepreload" href="js/lookahead.js">
+<link rel="modulepreload" href="js/story-text.js">
+<link rel="modulepreload" href="js/console.js">
+<link rel="modulepreload" href="js/phone.js">
+<link rel="modulepreload" href="js/sound.js">
+<link rel="modulepreload" href="js/stage.js">
+<link rel="modulepreload" href="js/vm.js">
+<link rel="modulepreload" href="js/art.js">
+<link rel="modulepreload" href="js/clock.js">
+<link rel="modulepreload" href="js/icon.js">
 </head>
 <body>
 <main>
