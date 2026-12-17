@@ -1,16 +1,20 @@
 // Loads the game's sprites and draws them. A sprite is a list of frames plus optional animations.
-// Pictures with lettering also exist in English, the same size, in assets/images/en. Both are loaded, so that changing the language changes the pictures on screen too.
+// Pictures with lettering are also redrawn, the same size: in English in assets/images/en, and the menus in Spanish in assets/images/es. Every version is loaded, so that changing the language changes the pictures on screen too.
+// The data names the game's own PNG files; the player shows them as lossless WebP, made by tools/pack_images.py.
+export const picture = (file, folder = '') => `assets/images/${folder}${encodeURIComponent(file.replace(/\.png$/i, '.webp'))}`;
 export class Art {
-  constructor(list, redrawn = []) { this.list = list; this.redrawn = new Set(redrawn); this.english = false; this.loading = new Map(); }
+  constructor(list, redrawn = {}) { this.list = list; this.redrawn = new Map(Object.entries(redrawn).map(([tongue, files]) => [tongue, new Set(files)])); this.tongue = 'ja'; this.loading = new Map(); }
   static key(file) { return file.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toUpperCase(); }
+  // The folder of the version a language shows: its own lettering, else the English, else the original.
+  folder(src, tongue = this.tongue) { const own = tongue === 'ja' ? null : [tongue, 'en'].find(t => this.redrawn.get(t)?.has(src)); return own ? `${own}/` : ''; }
   load(file) {
     const name = Art.key(file); let job = this.loading.get(name);
     if (!job) {
       const info = this.list[name]; if (!info) return Promise.reject(new Error(`No picture named ${file}`));
       job = Promise.all(info.f.map(async ([src, w, h, x, y]) => {
-        const get = async from => { const img = new Image(); img.src = `assets/images/${from}${encodeURIComponent(src)}`; await img.decode(); return { img, w, h, x, y }; };
-        return Promise.all([get(''), this.redrawn.has(src) ? get('en/') : null]);
-      })).then(pairs => { const art = this, original = pairs.map(p => p[0]), english = pairs.map(p => p[1] ?? p[0]); return { name, anims: info.a, get frames() { return art.english ? english : original; } }; });
+        const get = async from => { const img = new Image(); img.src = picture(src, from); await img.decode(); return [from, { img, w, h, x, y }]; };
+        return new Map(await Promise.all([...new Set(['', ...[...this.redrawn.keys()].map(t => this.folder(src, t))])].map(get)));
+      })).then(versions => { const art = this, shown = {}; return { name, anims: info.a, get frames() { return shown[art.tongue] ??= versions.map((v, n) => v.get(art.folder(info.f[n][0]))); } }; });
       this.loading.set(name, job); job.catch(() => this.loading.delete(name));
       if (this.loading.size > 220) this.loading.delete(this.loading.keys().next().value);
     } else { this.loading.delete(name); this.loading.set(name, job); } // keep recently used ones

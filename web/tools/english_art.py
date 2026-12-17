@@ -1,11 +1,13 @@
-# Redraws the Japanese lettering in the game's pictures in English, into web/assets/images/en. Every picture keeps its size, so the player can swap one for the other.
+# Redraws the Japanese lettering in the game's pictures in English, as PNG masters in data_bin/redrawn/images/en; pack_images.py then makes the player's WebP. Every picture keeps its size, so the player can swap one for the other.
 # The words come from data_bin/translation/art.json. Usage: python3 english_art.py <data_bin> <web> [family ...]
+# With --es it draws Spanish into data_bin/redrawn/images/es instead, with the words of art_es.json: without family names, the menus and the main page.
+# With --ja it draws the main page's buttons in Japanese, into data_bin/redrawn/images/ja: the game's own pictures are Japanese already.
 import glob,json,os,re,sys
 import numpy as np
 from scipy import ndimage as nd
-from lettering import SS,over,letter,fit,mask,measure,small,grow,ramp,load,save
-SRC,WEB=sys.argv[1:3]; ONLY=set(sys.argv[3:]); OUT=WEB+'/assets/images/en/'; os.makedirs(OUT,exist_ok=True)
-T=json.load(open(SRC+'/translation/art.json',encoding='utf-8')); INDEX=json.load(open(WEB+'/data/images.json')); report=[]
+from lettering import SS,over,letter,fit,mask,measure,rise,small,grow,ramp,load,save,started,wording
+SRC,WEB,ONLY,LANG=started(); OUT=f'{SRC}/redrawn/images/{LANG}/'; os.makedirs(OUT,exist_ok=True)
+T=wording(SRC,'art',LANG) if LANG!='ja' else {}; INDEX=json.load(open(WEB+'/data/images.json')); report=[]
 art=lambda n,f=0: load(f'{SRC}/images/{INDEX[n]["f"][f][0]}')
 def done(a,n,f=0): save(a,OUT+INDEX[n]['f'][f][0])
 def words(text,face,cap,width,squeeze,x,y,align='c',least=.6,track=0):
@@ -30,28 +32,43 @@ def honeycomb(h,w,r=22):
         for j in range(-2,int(h/(1.732*r))+3):
             q=np.hypot(x-i*1.5*r-9,y-(j+.5*(i%2))*1.732*r-4); near=q<d; e=np.where(near,d,np.minimum(e,q)); d=np.where(near,q,d)
     return np.clip(1.1-(e-d)/2,0,1)
+def alike(texts,face,cap,base,width,least=.6,track=0,top=2.5):
+    """Words of one menu are equally high: the height, `cap` at most, at which each of them fits `width` and no accent reaches the row `top`. A word that is only a hair too wide becomes a hair lower by itself."""
+    cap=min(cap,(base-top)/(1+max(rise(t,face) for t in texts))); low=min(fit(t,face,cap,width,1,least,track)[0] for t in texts); return low if low<.97*cap else cap
 # The Japanese buttons already have English legends and rules. Replace only
 # the large face between the side markers. Keep the original lower strip in
 # both states, including its glow and the black surround on the smaller keys.
-def button_face(a,text,margin,cut,cap,base,width):
+NARROW={'en':.52,'es':.47}.get(LANG,.52)   # how far the letters on a button may be condensed; Spanish words are longer
+JA=(25.5,.84,168)   # Japanese on a button: the height of its font's capitals, how far it is condensed, and how wide the word is. So it lies nearest over the game's own ゲーム本編
+def button_face(a,text,margin,cut,cap,base,width,menu=(),top=2.5):
+    """`menu`: the words of the other buttons, which are as high as this one."""
     h,w=a.shape[:2]
     a[:cut,margin:w-margin]=0
-    return mask((w,h),[words(text.upper(),'serif',cap,width,1,w/2,base,least=.52,track=.6)],bold=.019)
+    if LANG=='ja':   # as in the game, a short word is spaced out and a long one narrowed, so each fills the button
+        high,squeeze,wide=JA; track=min(8,max(-2,(wide/squeeze-measure(text,'mincho',high))/max(1,len(text)-1)))
+        return mask((w,h),[words(text,'mincho',high,wide,squeeze,w/2,37,least=.6,track=track)])
+    cap=alike([t.upper() for t in (text,*menu)],'serif',cap,base,width,NARROW,.6,top)
+    return mask((w,h),[words(text.upper(),'serif',cap,width,1,w/2,base,least=NARROW,track=.6)],bold=.019)
 
-def mode_button(f,text,lit,caption=None):
-    """One button of the mode menu, made from frame `f`. Its caption under the rule stays, unless another one is given."""
+LEGEND={208:(48,20,12.05,104.74,62.86),96:(35,27,8.27,48.49,44.95)}   # for each width of button: the first row below the rule, a column beside the game's own small word, the height of that word, its middle and its baseline
+def mode_button(f,text,lit,caption=None,legend=None,menu=()):
+    """One button of the mode menu, made from frame `f`. The game's own small English word under the rule stays, unless a `legend` takes its place. Buttons that are not in the game have a larger `caption` there."""
     a=art('MODE01',f)
     h,w=a.shape[:2]
     if caption:
         a[48]=a[42]; a[49:]=0   # the glow of the rule is the same above and below
+    if legend:
+        y,x,high,middle,low=LEGEND[w]; a[y:y+3,x:w-x]=a[y:y+3,x:x+1]; a[y+3:]=0   # the glow of the rule goes on where the word was
     if w>100:
-        big=button_face(a,text,13,42,28,38,173)
+        big=button_face(a,text,13,42,28,38,173,menu,top=4)
     else:
-        big=button_face(a,text,19,31,21,27,55)
-    under=mask((w,h),[words(caption,'round',12.4,180,.87,w/2,63.2)],bold=.03) if caption else np.zeros_like(big)
+        big=button_face(a,text,19,31,21,27,55,menu,top=4)
+    under=mask((w,h),[words(caption,'round',12.4,180,.87,w/2,63.2)],bold=.03) if caption else mask((w,h),[words(legend,'round',high,w-2*x,.9,middle,low,track=.15)],bold=.012) if legend else np.zeros_like(big)
     if not lit:
         stamp(a,big,(94,101,108),[(1.2,.4,(43,51,58),.75)])
         if caption: stamp(a,under,(82,84,88),[(.8,.4,(43,51,58),.6)])
+        if legend:   # in the game the dim words are half transparent inside a solid edge
+            over(a,np.clip(nd.gaussian_filter(grow(under,1),.35),0,1),(43,51,58)); ink=small(under)[...,None]; a[:]=a*(1-ink)+np.array((151,158,165,143))*ink
     else:
         for radius,blur,k in ((1,1.7,.68),(.85,.35,1)):
             over(a,nd.gaussian_filter(grow(np.maximum(big,under),radius),blur)*k,(14,112,92))
@@ -60,28 +77,31 @@ def mode_button(f,text,lit,caption=None):
         fill=np.array((139,185,176))*(1-t)+np.array((30,185,152))*t
         line=honeycomb(h,w)[...,None]*.6; pale=np.array((165,195,188))*line
         over(a,small(big),fill*(1-line)+pale)
-        if caption: over(a,small(under),np.array((139,185,176))*(1-line)+pale)
+        if caption or legend: over(a,small(under),np.array((139,185,176))*(1-line)+pale)
     return a
 
 @family
 def mode():
-    for f,(text,lit) in enumerate((t,l) for t in T['mode'] for l in (0,1)):
-        done(mode_button(f,text,lit),'MODE01',f)
+    legends=T.get('mode legends',[None]*5)
+    for i,text in enumerate(T['mode']):
+        for lit in (0,1): done(mode_button(2*i+lit,text,lit,legend=legends[i],menu=T['mode'][:4] if i<4 else ()),'MODE01',2*i+lit)
+    for f,text in enumerate(T.get('mode titles',()),10): done(title_plate(text,208),'MODE01',f)
 
 @family
 def options():
     tones=[(83,96,109),(120,132,143),(185,124,28),(0,185,148)]
+    cap=alike([t.upper() for t in T['option rows']],'serif',26,33,159,.54,.6)
     for f in range(8):
         a=art('OPT01',f)
         a[:38,:166]=0
         a[38:40,3:166]=a[38:40,168:169]
-        row=words(T['option rows'][f%4].upper(),'serif',26,159,.92,4,33,'l',least=.54,track=.6)
+        row=words(T['option rows'][f%4].upper(),'serif',cap,159,.92,4,33,'l',least=.54,track=.6)
         letter(a,[row],(176,150,185) if f>=4 else tones[0],HARD,bold=.019)
         done(a,'OPT01',f)
     for first,colour in zip((9,16,22,28,34,35),tones+[tones[0],tones[3]]):
         for f,text in enumerate([T['back']] if first>=34 else T['option steps'],first):
             a=art('OPT01',f)
-            big=button_face(a,text,13 if a.shape[1]>56 else 0,31,20,26,50)
+            big=button_face(a,text,13 if a.shape[1]>56 else 0,31,20,26,50,() if first>=34 else T['option steps'])
             stamp(a,big,colour,HARD)
             done(a,'OPT01',f)
 
@@ -89,7 +109,7 @@ def options():
 def result():
     for f in range(4):
         a=art('RS01',f)
-        big=button_face(a,T['result'][f//2],14,45,31,40,89)
+        big=button_face(a,T['result'][f//2],14,45,31,40,89,T['result'])
         stamp(a,big,(93,110,125) if f in (1,3) else (24,218,120),HARD)
         done(a,'RS01',f)
 
@@ -101,9 +121,10 @@ def menu_plates(lit):
     edge=(y==8)&(x>=40)&(x<=136)
     P=np.concatenate(rows+[np.stack([x[edge],y[edge]],1)]).astype(float); V=np.concatenate(vals+[F[2][edge].copy()]); B=lambda p:np.stack([np.ones(len(p)),p[:,0]/100,(p[:,0]/100)**2,(p[:,0]/100)**3,p[:,1]/100],1)
     k=np.linalg.lstsq(B(P),V,rcond=None)[0]; return W,F,(B(np.stack([x.ravel(),y.ravel()],1).astype(float))@k).reshape(h,w,4)
+ROOM={'en':(92,.8),'es':(100,.74)}.get(LANG,(92,.8))   # how wide the words on a plate may be, and how far condensed. Spanish words are longer: they may start further left, where the plate is still flat
 def menu_words(a,plate,text,lit):
     y,x=np.mgrid[:32,:144]; wipe=(x>=26)&(x<=139)&(y>=8)&(y<=26)|(x>=78)&(x<=132)&(y==7); a[wipe]=plate[wipe]
-    letter(a,[words(text,'narrow',11.5,92,1.04,134,22.5,'r',least=.8)],(185,185,185) if lit else (149,149,149),[(1.2,1.6,(0,70,76) if lit else (30,30,30),.55),(1,.35,(0,104,113) if lit else (51,51,51),.95)],bold=0)
+    letter(a,[words(text,'narrow',11.5,ROOM[0],1.04,134,22.5,'r',least=ROOM[1])],(185,185,185) if lit else (149,149,149),[(1.2,1.6,(0,70,76) if lit else (30,30,30),.55),(1,.35,(0,104,113) if lit else (51,51,51),.95)],bold=0)
 @family
 def system():
     for lit in (0,1):
@@ -113,28 +134,36 @@ def system():
 PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE']
 @family
 def pause():
-    """PAUSE_00 is the title; then each name has a plain plate and a lit one."""
-    put=lambda a,f: save(a,f'{WEB}/assets/images/PAUSE_{f:02d}.png')
+    """PAUSE_00 is the title; then each name has a plain plate and a lit one. The English ones also serve the Japanese game, so they lie beside its own pictures."""
+    put=lambda a,f: save(a,(f'{SRC}/redrawn/images/' if LANG=='en' else OUT)+f'PAUSE_{f:02d}.png'); called=T.get('pause',{})
     for lit in (0,1):
         W,F,plate=menu_plates(lit)
-        for i,text in enumerate(PAUSE): a=F[2].copy(); menu_words(a,plate,text,lit); put(a,1+2*i+lit)
-    put(title_plate('PAUSE',132),0)
+        for i,name in enumerate(PAUSE): a=F[2].copy(); menu_words(a,plate,called.get(name,name),lit); put(a,1+2*i+lit)
+    put(title_plate(called.get('PAUSE','PAUSE'),132),0)
 def title_plate(text,w=None):
     """A title in an orange frame, made like "NEW GAME" and "EXTRA MODE"."""
-    h=56; width=measure(text,'title',25.6,.71); x1=6+2+5+width+5+2 # a frame of 2 pixels, 5 from the letters
-    w=w or int(np.ceil(x1))+8; big=mask((w,h),[(text,13,42.6,'title',25.6,.71,'l',0)]); out=np.zeros((h*SS,w*SS),np.float32); bar(out,6,11,x1,48,6); hole=np.zeros_like(out); bar(hole,8,13,x1-2,46,4); frame=np.where(hole>.5,0,out)
+    h=56; _,s=fit(text,'title',25.6,w-25 if w else 999,.71); width=measure(text,'title',25.6,s); x1=6+2+5+width+5+2 # a frame of 2 pixels, 5 from the letters
+    w=w or int(np.ceil(x1))+8; big=mask((w,h),[(text,13,42.6,'title',25.6,s,'l',0)]); out=np.zeros((h*SS,w*SS),np.float32); bar(out,6,11,x1,48,6); hole=np.zeros_like(out); bar(hole,8,13,x1-2,46,4); frame=np.where(hole>.5,0,out)
     glow=lambda m,near,loss: np.clip((near-loss*np.maximum(0,small(nd.distance_transform_edt(m<.5).astype(np.float32))/SS-.5))/255,0,1) # red, weaker by `loss` with every pixel
     g=1-(1-glow(frame,126,28))*(1-glow(big,145,66)); a=np.zeros((h,w,4),np.float32); a[...,0]=185+.277*np.minimum(255*g,160); a[...,3]=255*g
     comb=honeycomb(h+30,w+9,18.67)[30:,9:,None]; gold=np.array((255,156,0))*(1-comb)+np.array((255,236,0))*comb
     over(a,grow(big,.5)*.8,(255,10,0)); over(a,small(np.maximum(big,frame)),gold); return a
-# The main page is not in the game either. It is laid out like the mode menu, with buttons and titles of the same make.
-FRONT=[('PLAY','MAIN GAME'),('LOADING','PLEASE WAIT'),('ABOUT','THIS VERSION'),('DOWNLOADS','APPS'),('OTHER GAMES','MORE TO PLAY')]
+# The main page is not in the game either. It is laid out like the mode menu, with buttons and titles of the same make, in the language chosen on it.
+# Each button: its name, its big word and the small one under the rule. Spanish has the words of its menus where they have one; Japanese is written as
+# on the game's own buttons, over a small English word. The language button names each language in itself.
+FRONT={'en':[('PLAY','PLAY','MAIN GAME'),('LOADING','LOADING','PLEASE WAIT'),('ABOUT','ABOUT','THIS VERSION'),('DOWNLOADS','DOWNLOADS','APPS'),('OTHER GAMES','OTHER GAMES','MORE TO PLAY'),('ENGLISH','ENGLISH','LANGUAGE')],
+       'es':[('PLAY','JUGAR','JUEGO PRINCIPAL'),('LOADING','CARGANDO','UN MOMENTO'),('ABOUT','ACERCA DE','ESTA VERSIÓN'),('DOWNLOADS','DESCARGAS','APLICACIONES'),('OTHER GAMES','OTROS JUEGOS','MÁS PARA JUGAR'),('SPANISH','ESPAÑOL','IDIOMA')],
+       'ja':[('PLAY','ゲームスタート','GAME START'),('LOADING','読み込み中','NOW LOADING'),('ABOUT','本作について','ABOUT'),('DOWNLOADS','ダウンロード','DOWNLOADS'),('OTHER GAMES','他のゲーム','OTHER GAMES'),('JAPANESE','日本語','LANGUAGE')]}
+TITLES={'en':('ABOUT','DOWNLOADS','OTHER GAMES'),'es':('ACERCA DE','DESCARGAS','OTROS JUEGOS')}   # the Japanese pages keep the English titles, as the game's own Japanese screens do
 @family
 def front():
-    put=lambda a,n: save(a,f'{WEB}/assets/images/FRONT_{n.replace(" ","_")}.png')
-    for text,caption in FRONT:
-        for lit in (0,) if text=='LOADING' else (0,1): put(mode_button(2+lit,text,lit,caption),text+(' LIT' if lit else ''))
-    for text in ('ABOUT','DOWNLOADS','OTHER GAMES'): put(title_plate(text),text+' TITLE')
+    """The English pictures lie beside the game's own, the Spanish and Japanese ones in their own folders, under the same names."""
+    put=lambda a,n: save(a,(f'{SRC}/redrawn/images/' if LANG=='en' else OUT)+f'FRONT_{n.replace(" ","_")}.png')
+    for name,text,caption in FRONT[LANG]:
+        for lit in (0,) if name=='LOADING' else (0,1): put(mode_button(2+lit,text,lit,caption),name+(' LIT' if lit else ''))
+    for name,text in zip(('ABOUT','DOWNLOADS','OTHER GAMES'),TITLES.get(LANG,())): put(title_plate(text),name+' TITLE')
+    if LANG=='ja':   # its logo is cut from the game's own title screen, background and all: that part of TITLE_BG is opaque, so it shows there as here
+        a=art('TITLE_BG')[:256,40:600]; a[...,:3]*=a[...,3:]/255; a[...,3]=255; save(a,f'{SRC}/redrawn/title-ja.png')
 @family
 def signs():
     """Place signs. The panel behind the letters is a honeycomb that repeats every 56 columns, so it can be put back exactly; only its fade to the left differs from sign to sign."""
@@ -166,10 +195,16 @@ def display_line(text,cap,width,squeeze,least):
 
 def lines(rows,width,squeeze,least=.6):
     return [display_line(t,c,width,squeeze,least) for t,c in rows]
-def block(rows,x,y,ha,va,face='serif',gap=.3):
-    """Sets lines of capitals as one block whose corner (or middle) is at x, y."""
-    caps=[row[1] for row in rows]; gaps=[gap*min(p,q)+4 for p,q in zip(caps,caps[1:])]; h=sum(caps)+sum(gaps); top=y-{'t':0,'m':h/2,'b':h}[va]; out=[]
+def block(rows,x,y,ha,va,face='serif',gap=.3,edge=0):
+    """Sets lines of capitals as one block whose corner (or middle) is at x, y. Lines with accents move down to make room for them, the first one too if they would come above the row `edge`."""
+    caps=[row[1] for row in rows]; up=[c*rise(row[0],face) for c,row in zip(caps,rows)]; gaps=[max(gap*min(p,q)+4,u+.07*q if u else 0) for p,q,u in zip(caps,caps[1:],up[1:])]; h=sum(caps)+sum(gaps); top=y-{'t':0,'m':h/2,'b':h}[va]; out=[]
+    if up[0]: top=max(top,edge+up[0])
     for i,(t,c,s,track) in enumerate(rows): out.append((t,x,top+c,face,c,s,ha,track)); top+=c+(gaps[i] if i<len(gaps) else 0)
+    return out
+def upright(word,x,top,bottom):
+    """Sets a word letter by letter from top to bottom, with room for its accents."""
+    gaps=[0]+[max(3/14,rise(c,'serif')+.07 if rise(c,'serif') else 0) for c in word[1:]]; cap=(bottom-top)/(len(word)+sum(gaps)); y=top; out=[]
+    for c,g in zip(word,gaps): y+=(g+1)*cap; out.append((c,x,y,'serif',cap,1,'c',0))
     return out
 def chapter_layout(no,corner,at,title):
     x={'l':22,'r':618}
@@ -178,19 +213,19 @@ def chapter_layout(no,corner,at,title):
     if vertical:
         # The final cards have a vertical chapter number alongside the title.
         middle=x[corner[1]]+(33 if corner[1]=='l' else -33)
-        label=[(c,middle,49+34*i,'serif',28,1,'c',0) for i,c in enumerate(T['chapter'])]
+        label=upright(T['chapter'],middle,21,253)
         label.append((str(no),middle,310,'serif',48,.85,'c',0))
     else:
-        label=block([(f"{T['chapter']} {no}",55,.64,2.1)],x[corner[1]],y[corner[0]],corner[1],corner[0])
+        label=block([(f"{T['chapter']} {no}",55,.64,2.1)],x[corner[1]],y[corner[0]],corner[1],corner[0],edge=12)
     # Leave the title flush with its corner. Narrow the measure only where
     # the chapter column would meet a line, leaving room for the last line.
     caps=[(t,c*1.25 if vertical else c) for t,c in title]
     lineset=lines(caps,596,.85,least=.55)
-    body=block(lineset,x[at[1]],y[at[0]],at[1],at[0],gap=.18)
+    body=block(lineset,x[at[1]],y[at[0]],at[1],at[0],gap=.18,edge=12)
     if vertical:
         lineset=[display_line(t,c,504 if row[2]-c<326 else 596,.85,.55)
                  for (t,c),row in zip(caps,body)]
-        body=block(lineset,x[at[1]],y[at[0]],at[1],at[0],gap=.18)
+        body=block(lineset,x[at[1]],y[at[0]],at[1],at[0],gap=.18,edge=12)
     return label+body
 
 @family
@@ -275,8 +310,8 @@ def tutorial():
             for (f,p) in tabs.items():   # the menu is drawn half transparent, letters apart
                 P=TABS[f]; e,j=shrink(p,*P),shrink(old[f],*P); z=nd.binary_dilation(np.abs(e-j).max(2)>3,np.ones((3,3))); solid=(j[...,3]>250)&(j[...,:3].min(2)>125)&z; gain=np.median(raw[...,:3][solid]/j[...,:3][solid]); a[...,:3][z]=np.clip(e[...,:3]*gain+first[...,:3]*dark*(1-e[...,3:]/255),0,255)[z]
         if n in W['headers']:
-            if 'Gauge' in W['headers'][n] or n=='TU06': a[22:56,420:438]=art('TU05')[22:56,420:438]
-            elif 'Map' in W['headers'][n]: q=a[22:56,424:431,:3]; step=np.median(q[:,1:]-q[:,:-1],(0,1)); a[22:56,431:438,:3]=np.clip(q[:,-3:].mean(1,keepdims=True)+step*np.arange(2,9)[None,:,None],0,255)   # the fade of the bar goes on evenly
+            if n=='TU06' or n.startswith('TU13'): a[22:56,420:438]=art('TU05')[22:56,420:438]
+            elif 'TU07'<=n<='TU12': q=a[22:56,424:431,:3]; step=np.median(q[:,1:]-q[:,:-1],(0,1)); a[22:56,431:438,:3]=np.clip(q[:,-3:].mean(1,keepdims=True)+step*np.arange(2,9)[None,:,None],0,255)   # the fade of the bar goes on evenly
             a[20:58,438:,:3]=band
             letter(a,[words(W['headers'][n],'gothic',20,200,.95,HEAD,49.5,'c')],(181,181,181),[(1.4,.35,(22,44,80),.95)])
         if n in W['captions']:
@@ -284,7 +319,8 @@ def tutorial():
             letter(a,[words(t,'gothic',14,x1-x0-24,.98,x0+11,mid+7+(i-(len(L)-1)/2)*pitch,'l') for i,t in enumerate(L)],(131,255,142))
         done(a,n)
 
+MENUS={'es':('mode','options','result','system','pause','plates','front'),'ja':('front',)}   # the families Spanish has words for so far, and the one Japanese needs
 if __name__=='__main__':
     for n,f in families.items():
-        if not ONLY or n in ONLY: f(); print(n)
+        if n in ONLY if ONLY else LANG=='en' or n in MENUS[LANG]: f(); print(n)
     print('\n'.join(['Tight:']+sorted(set(report))) if report else 'Everything fits.')

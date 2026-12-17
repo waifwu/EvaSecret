@@ -1,12 +1,13 @@
 # English lettering for the title screens, result badge, opening and eyecatch.
 # The original SECRET OF sits behind the three tall strokes of EVANGELION.
+# Pictures go to data_bin/redrawn as PNG masters; pack_images.py then makes the player's WebP.
 # Usage: python3 english_logo.py <data_bin> <web>     Needs Pillow, numpy, scipy and ffmpeg.
 import os,shutil,subprocess,sys,tempfile
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from scipy import ndimage as nd,optimize
 from lettering import SS,small,over,mask,measure as text_width,grow,load,save
-SRC,WEB=sys.argv[1:3]; IMG=SRC+'/images/'; OUT=WEB+'/assets/images/en/'; MOV=WEB+'/assets/movie/'
+SRC,WEB=sys.argv[1:3]; IMG=SRC+'/images/'; OUT=SRC+'/redrawn/images/en/'; MOV=WEB+'/assets/movie/'
 FF=shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'; TMP=tempfile.mkdtemp(); os.makedirs(OUT,exist_ok=True); os.makedirs(MOV+'en/logo_op',exist_ok=True)
 
 # ---- the new lettering, in the pixels of TITLE_BG ----
@@ -247,7 +248,7 @@ def launch():
     # Transfer coverage too. Several dark strokes merge with the sky when
     # extracting SECRET OF, leaving holes if only the RGB values are copied.
     layer+=w*(original-layer)
-    save(layer,WEB+'/assets/title-en.png')
+    save(layer,SRC+'/redrawn/title-en.png')
 
 # ---- movies ----
 def frames(path,want):

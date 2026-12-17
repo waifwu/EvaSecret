@@ -188,7 +188,7 @@ def grade(m,y):
     return np.maximum.accumulate(t)
 def still(Y,U,V,frames,spec,report):
     """Frames showing the still spec['still']: where its English version differs, the English still, placed, focused and graded as the frame shows it, replaces the frame."""
-    O=picture(f"{SRC}/images/{spec['still']}.png"); E=picture(f"{WEB}/assets/images/en/{spec['still']}.png"); o,e=O[0],E[0]; inner=(slice(16,-16),slice(16,-16)); at=(1,0,0,0)
+    O=picture(f"{SRC}/images/{spec['still']}.png"); E=picture(f"{SRC}/redrawn/images/en/{spec['still']}.png"); o,e=O[0],E[0]; inner=(slice(16,-16),slice(16,-16)); at=(1,0,0,0)
     def err(t,y):
         m=warp(o,t[0],t[1],t[2],(W/2,H/2),t[3],t[3]); return np.abs(y-np.interp(m,np.arange(256),grade(m[inner],y[inner])))[inner].mean()
     for n,i in enumerate(frames):

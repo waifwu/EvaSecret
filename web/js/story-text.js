@@ -1,6 +1,7 @@
 // Keep selectable text and the browser's line breaking, but paint the visible
 // letters at the same resolution as the scenery, even on high-DPI screens.
 import { WIDTH, HEIGHT } from './stage.js';
+import { onSide } from './phone.js';
 
 export function scaleStory(stage) {
   new ResizeObserver(([entry]) => {
@@ -12,10 +13,10 @@ export function scaleStory(stage) {
 // another letter or scrolling the log never reflows the sentence.
 function rows(el, line) {
   const text = el.textContent, range = new Range(), result = [];
-  const scale = el.getBoundingClientRect().width / el.offsetWidth || 1;
+  const side = onSide(), box = el.getBoundingClientRect(), scale = (side ? box.height : box.width) / el.offsetWidth || 1; // on its side, the next row is to the left
   const top = i => {
     range.setStart(el.firstChild, i); range.setEnd(el.firstChild, i + 1);
-    return range.getBoundingClientRect().top;
+    const r = range.getBoundingClientRect(); return side ? -r.right : r.top;
   };
   let start = 0;
   for (const part of text.split('\n')) {

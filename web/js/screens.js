@@ -302,7 +302,7 @@ export class Screens {
   // ---- The lines of this scene so far, over the picture.
   // Keep a line of context when paging through the history.
   history() {
-    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), page = el('div', {}, lines), d = el('dialog', { className: 'history', tabIndex: 0 }, page); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = log.length ? this.game.tongue : 'en';
+    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || this.game.words.quiet }), page = el('div', {}, lines), d = el('dialog', { className: 'history', tabIndex: 0 }, page); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = log.length ? this.game.tongue : 'en';
     const rows = 16, layer = new StoryLayer(page);
     const by = n => { lines.scrollTop += n * lines.clientHeight / rows; };
     d.onkeydown = e => {

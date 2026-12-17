@@ -9,12 +9,16 @@
 @keyframes comb { 0%, 15.5%, 100% { background: #fff; } 36.3% { background: rgb(255 118 255); } 56.1% { background: rgb(171 221 255); } 75.9% { background: rgb(121 163 255); } }
 
 #home, .page { position: absolute; inset: 0; display: grid; justify-items: center; }
-#home { align-content: center; gap: calc(14 * var(--u)); }
+#home { align-content: center; grid-template-rows: minmax(0, auto) auto auto auto; gap: calc(10 * var(--u)); } /* in a low window the logo gives way */
 .ruler { position: absolute; left: 50%; top: 50%; width: calc(510 * var(--u)); height: calc(440 * var(--u)); translate: -50% -50%; }
-.logo { width: calc(400 * var(--u)); height: auto; }
+.logo { width: calc(400 * var(--u)); height: 100%; object-fit: contain; }
 #home nav { position: relative; display: grid; grid-template-columns: auto auto; gap: calc(4 * var(--u)); }
 #intro-note { position: relative; margin: 0; max-width: calc(400 * var(--u)); color: var(--ink); font-size: max(14px, 10.5 * var(--u)); line-height: 1.4; text-align: center; text-wrap: balance; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
 #intro-note .touch { display: none; }
+/* The page's words are there in each language, and show in the one chosen on it: #intro's, set by index.html and js/front.js. */
+#intro:lang(en) :is(#intro-note, .body) > [lang]:not(:lang(en)), #intro:lang(es) :is(#intro-note, .body) > [lang]:not(:lang(es)), #intro:lang(ja) :is(#intro-note, .body) > [lang]:not(:lang(ja)) { display: none; }
+#intro :lang(ja) { line-break: strict; } /* no Japanese line starts with ー or a small kana */
+:is(#intro-note, .games, .body li, .body dt, .body dd):lang(ja) { word-break: auto-phrase; } /* short Japanese lines break between phrases; the paragraphs fill theirs, as books do */
 @media (pointer: coarse) { #intro-note .keys { display: none; } #intro-note .touch { display: inline; } }
 
 /* The game's buttons. The selected one is lit, and the pointer selects what it touches (js/front.js), so one is lit at a time. The lit one glows as in the game. */
@@ -26,23 +30,25 @@
 @keyframes lit { 0%, 28.3%, 100% { filter: none; } 47.2% { filter: hue-rotate(12deg) brightness(0.8); } }
 .plate:active:not(:disabled) { filter: var(--edge) brightness(0.8); }
 #begin:disabled { cursor: progress; }
+#tongue { --h: max(44px, 43 * var(--u)); width: calc(var(--h) * 208 / 72); height: var(--h); }
+#tongue:disabled { visibility: hidden; } /* until it is known which languages there are */
 
 /* About, Downloads and Other games: an orange title, and the striped box the game asks its questions in. */
 .page { --wide: calc(486 * var(--u)); width: var(--wide); margin-inline: auto; grid-template-rows: auto minmax(0, 1fr) auto; padding-block: calc(14 * var(--u)) calc(10 * var(--u)); }
 .page h2 { justify-self: start; margin: 0; }
 .page h2 img { width: auto; height: calc(56 * var(--u)); }
 .box { align-self: center; display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
-.box::before, .box::after { content: ""; flex: none; aspect-ratio: 486 / 46; background: url("assets/images/W_DIALG_00.png") 0 0 / 100% 100%; }
-.box::after { background-image: url("assets/images/W_DIALG_02.png"); }
+.box::before, .box::after { content: ""; flex: none; aspect-ratio: 486 / 46; background: url("assets/images/W_DIALG_00.webp") 0 0 / 100% 100%; }
+.box::after { background-image: url("assets/images/W_DIALG_02.webp"); }
 .box:has(.body:focus-visible)::before, .box:has(.body:focus-visible)::after { filter: brightness(1.5); }
-.body { overflow: hidden auto; padding: 0.4em calc(var(--wide) * 13 / 486); border: solid transparent; border-width: 0 calc(var(--wide) * 21 / 486); background: url("assets/images/W_DIALG_01.png") 0 0 / 100% auto repeat-y border-box; scrollbar-width: thin; scrollbar-color: #b56a18 transparent; }
-.body > :first-child { margin-top: 0; }
-.body > :last-child { margin-bottom: 0; }
+.body { overflow: hidden auto; padding: 0.4em calc(var(--wide) * 13 / 486); border: solid transparent; border-width: 0 calc(var(--wide) * 21 / 486); background: url("assets/images/W_DIALG_01.webp") 0 0 / 100% auto repeat-y border-box; scrollbar-width: thin; scrollbar-color: #b56a18 transparent; }
+.body > :first-child, .body > [lang] > :first-child { margin-top: 0; }
+.body > :last-child, .body > [lang] > :last-child { margin-bottom: 0; }
 .body h3 { margin: 1.1em 0 0.2em; color: var(--ink); font: 500 1.25em / 1.4 var(--story); }
 .body p { margin: 0 0 0.6em; text-wrap: pretty; }
 .body ul { margin: 0; padding: 0 0 0 1.1em; }
 .body dl { margin: 0; }
-.body dl div { display: grid; grid-template-columns: 11em 1fr; }
+.body dl div { display: grid; grid-template-columns: 11em 1fr; column-gap: 0.5em; } /* the gap keeps a long Spanish action off its keys */
 .body dt { color: var(--ink); }
 .body dd { margin: 0; }
 .body p a { color: var(--ink); }
@@ -60,8 +66,9 @@
 
 /* Upright screens: everything in one column, and text as wide as the screen. */
 @container (max-aspect-ratio: 1) {
-  #intro { --u: min(100cqw / 360, 100cqh / 560); }
+  #intro { --u: min(100cqw / 360, 100cqh / 600); }
   .ruler { display: none; }
+  #home { gap: calc(14 * var(--u)); }
   .logo { width: calc(336 * var(--u)); }
   #home nav { grid-template-columns: auto; }
   #intro-note { max-width: calc(330 * var(--u)); }

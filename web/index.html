@@ -21,76 +21,159 @@
     <video id="movie" class="at" playsinline hidden></video>
     <div id="screens"></div>
     <div id="corner" lang="en">
-      <button id="menu" class="art at" type="button" aria-label="Pause menu" aria-keyshortcuts="Escape P"><img class="normal" src="assets/images/PAUSE_31.png" width="144" height="32" alt=""><img class="selected" src="assets/images/PAUSE_32.png" width="144" height="32" alt=""></button>
+      <button id="menu" class="art at" type="button" aria-label="Pause menu" aria-keyshortcuts="Escape P"><img class="normal" src="assets/images/PAUSE_31.webp" width="144" height="32" alt=""><img class="selected" src="assets/images/PAUSE_32.webp" width="144" height="32" alt=""></button>
       <button id="mode" class="at" type="button" hidden><img width="144" height="32" alt=""></button>
     </div>
     <div id="pause"></div>
     <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
   </div>
   <div id="intro" lang="en">
-    <div class="scenery"><img src="assets/images/MODE_BG01.png" width="640" height="448" alt=""></div>
+    <div class="scenery"><img src="assets/images/MODE_BG01.webp" width="640" height="448" alt=""></div>
     <div id="home">
-      <img class="ruler" src="assets/images/MODE01_12.png" width="510" height="440" alt="">
-      <img class="logo" src="assets/title-en.png" onerror="this.onerror = null; this.src = 'assets/images/RS02.png'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
-      <nav aria-label="Main page">
-        <button id="begin" class="plate" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/FRONT_LOADING.png" width="208" height="72" alt=""><img class="normal" src="assets/images/FRONT_PLAY.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_PLAY_LIT.png" width="208" height="72" alt=""></button>
-        <a class="plate" href="#about" aria-label="About"><img class="normal" src="assets/images/FRONT_ABOUT.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ABOUT_LIT.png" width="208" height="72" alt=""></a>
-        <a class="plate" href="#downloads" aria-label="Downloads"><img class="normal" src="assets/images/FRONT_DOWNLOADS.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_DOWNLOADS_LIT.png" width="208" height="72" alt=""></a>
-        <a class="plate" href="#games" aria-label="Other games"><img class="normal" src="assets/images/FRONT_OTHER_GAMES.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_OTHER_GAMES_LIT.png" width="208" height="72" alt=""></a>
+      <img class="ruler" src="assets/images/MODE01_12.webp" width="510" height="440" alt="">
+      <img class="logo" src="assets/title-en.webp" data-es="assets/title-en.webp" data-ja="assets/title-ja.webp" onerror="if (!this.src.endsWith('/RS02.webp')) this.src = 'assets/images/RS02.webp'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
+      <nav aria-label="Main page" data-say="main">
+        <button id="begin" class="plate" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/FRONT_LOADING.webp" data-es="assets/images/es/FRONT_LOADING.webp" data-ja="assets/images/ja/FRONT_LOADING.webp" width="208" height="72" alt=""><img class="normal" src="assets/images/FRONT_PLAY.webp" data-es="assets/images/es/FRONT_PLAY.webp" data-ja="assets/images/ja/FRONT_PLAY.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_PLAY_LIT.webp" data-es="assets/images/es/FRONT_PLAY_LIT.webp" data-ja="assets/images/ja/FRONT_PLAY_LIT.webp" width="208" height="72" alt=""></button>
+        <a class="plate" href="#about" aria-label="About" data-say="about"><img class="normal" src="assets/images/FRONT_ABOUT.webp" data-es="assets/images/es/FRONT_ABOUT.webp" data-ja="assets/images/ja/FRONT_ABOUT.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ABOUT_LIT.webp" data-es="assets/images/es/FRONT_ABOUT_LIT.webp" data-ja="assets/images/ja/FRONT_ABOUT_LIT.webp" width="208" height="72" alt=""></a>
+        <a class="plate" href="#downloads" aria-label="Downloads" data-say="downloads"><img class="normal" src="assets/images/FRONT_DOWNLOADS.webp" data-es="assets/images/es/FRONT_DOWNLOADS.webp" data-ja="assets/images/ja/FRONT_DOWNLOADS.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_DOWNLOADS_LIT.webp" data-es="assets/images/es/FRONT_DOWNLOADS_LIT.webp" data-ja="assets/images/ja/FRONT_DOWNLOADS_LIT.webp" width="208" height="72" alt=""></a>
+        <a class="plate" href="#games" aria-label="Other games" data-say="games"><img class="normal" src="assets/images/FRONT_OTHER_GAMES.webp" data-es="assets/images/es/FRONT_OTHER_GAMES.webp" data-ja="assets/images/ja/FRONT_OTHER_GAMES.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_OTHER_GAMES_LIT.webp" data-es="assets/images/es/FRONT_OTHER_GAMES_LIT.webp" data-ja="assets/images/ja/FRONT_OTHER_GAMES_LIT.webp" width="208" height="72" alt=""></a>
       </nav>
-      <p id="intro-note" role="status"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Tap the top right corner for the pause menu, where you save.</span></p>
+      <button id="tongue" class="plate" type="button" disabled aria-label="Language: English" data-say="tongue"><img class="normal" src="assets/images/FRONT_ENGLISH.webp" data-es="assets/images/es/FRONT_SPANISH.webp" data-ja="assets/images/ja/FRONT_JAPANESE.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ENGLISH_LIT.webp" data-es="assets/images/es/FRONT_SPANISH_LIT.webp" data-ja="assets/images/ja/FRONT_JAPANESE_LIT.webp" width="208" height="72" alt=""></button>
+      <p id="intro-note" role="status">
+        <span lang="en"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Swipe down or tap the top right corner for the pause menu, where you save.</span></span>
+        <span lang="es"><span class="keys">Haz clic o presiona Enter para pasar a la siguiente línea. Esc abre el menú de pausa, donde puedes guardar. Mantén presionado Ctrl para avanzar rápido.</span><span class="touch">Toca para pasar a la siguiente línea. Desliza hacia abajo o toca la esquina superior derecha para abrir el menú de pausa, donde puedes guardar.</span></span>
+        <span lang="ja"><span class="keys">クリックかEnterキーで次のメッセージへ。Escキーでポーズメニューが開き、セーブできます。Ctrlキーを押している間は早送りします。</span><span class="touch">タップで次のメッセージへ。下にスワイプするか、画面右上をタップするとポーズメニューが開き、セーブできます。</span></span>
+      </p>
     </div>
 
     <section id="about" class="page" aria-labelledby="about-title" hidden>
-      <h2 id="about-title"><img src="assets/images/FRONT_ABOUT_TITLE.png" width="119" height="56" alt="About"></h2>
+      <h2 id="about-title"><img src="assets/images/FRONT_ABOUT_TITLE.webp" data-es="assets/images/es/FRONT_ABOUT_TITLE.webp" data-ja="assets/images/FRONT_ABOUT_TITLE.webp" width="119" height="56" alt="About" data-say="about"></h2>
       <div class="box"><div class="body">
-        <h3>What this is</h3>
-        <p>An unofficial browser version of Secret of Evangelion, the 2006 PlayStation 2 game. It runs the game's own script with its original pictures, voices, music and videos. The menus and the map are rebuilt from the game program, with its positions, speeds and sounds.</p>
-        <p>Source code: <a href="https://github.com/waifwu/EvaSecret">github.com/waifwu/EvaSecret</a></p>
-        <h3>Languages</h3>
-        <p>Read the story in English, Spanish or Japanese, and switch at any line from the pause menu. The voices stay Japanese. The lettering in the pictures and videos is redrawn in English.</p>
-        <h3>Added for the browser</h3>
-        <ul>
-          <li>A pause menu, drawn like the game's system menu</li>
-          <li>Auto mode and full screen</li>
-          <li>Saving at any line of text, except in the prologue, and an autosave at every map</li>
-        </ul>
-        <h3>Controls</h3>
-        <dl>
-          <div><dt>Next line</dt><dd>Click, tap, Enter or Space</dd></div>
-          <div><dt>Pause menu</dt><dd>Esc or P, or the top right corner</dd></div>
-          <div><dt>Menus and the map</dt><dd>Arrow keys and Enter, or the mouse</dd></div>
-          <div><dt>Earlier lines</dt><dd>Page Up, the up arrow or wheel up</dd></div>
-          <div><dt>Hide the text</dt><dd>H</dd></div>
-          <div><dt>Fast-forward</dt><dd>Hold Ctrl</dd></div>
-        </dl>
-        <h3>Saves</h3>
-        <p>Saves and settings stay in this browser, under this address. Clearing its site data deletes them.</p>
-        <p>Play in Chrome or another Chromium browser. Safari and Firefox are untested.</p>
+        <div lang="en">
+          <h3>What this is</h3>
+          <p>An unofficial browser version of Secret of Evangelion, the 2006 PlayStation 2 game. It runs the game's own script with its original pictures, voices, music and videos. The menus and the map are rebuilt from the game program, with its positions, speeds and sounds.</p>
+          <p>Source code: <a href="https://github.com/waifwu/EvaSecret">github.com/waifwu/EvaSecret</a></p>
+          <h3>Languages</h3>
+          <p>Read the story in English, Spanish or Japanese. Choose on the main page, or switch at any line from the pause menu. The voices stay Japanese. The lettering in the pictures and videos is redrawn in English, and that of the menus in Spanish too.</p>
+          <h3>Added for the browser</h3>
+          <ul>
+            <li>A pause menu, drawn like the game's system menu</li>
+            <li>Auto mode and full screen</li>
+            <li>Saving at any line of text, except in the prologue, and an autosave at every map</li>
+          </ul>
+          <h3>Controls</h3>
+          <dl>
+            <div><dt>Next line</dt><dd>Click, tap, Enter or Space</dd></div>
+            <div><dt>Pause menu</dt><dd>Esc or P, the top right corner, or a swipe down</dd></div>
+            <div><dt>Menus and the map</dt><dd>Arrow keys and Enter, or the mouse</dd></div>
+            <div><dt>Earlier lines</dt><dd>Page Up, the up arrow or wheel up</dd></div>
+            <div><dt>Hide the text</dt><dd>H</dd></div>
+            <div><dt>Fast-forward</dt><dd>Hold Ctrl</dd></div>
+          </dl>
+          <h3>Saves</h3>
+          <p>Saves and settings stay in this browser, under this address. Clearing its site data deletes them.</p>
+          <p>Play in Chrome or another Chromium browser. Safari and Firefox are untested.</p>
+        </div>
+        <div lang="es">
+          <h3>Qué es</h3>
+          <p>Una versión no oficial para navegador de Secret of Evangelion, el juego de PlayStation 2 de 2006. Usa el propio guion del juego, con sus imágenes, voces, música y videos originales. Los menús y el mapa están reconstruidos a partir del programa del juego, con sus posiciones, velocidades y sonidos.</p>
+          <p>Código fuente: <a href="https://github.com/waifwu/EvaSecret">github.com/waifwu/EvaSecret</a></p>
+          <h3>Idiomas</h3>
+          <p>Lee la historia en inglés, español o japonés. Elige el idioma en la página principal o cámbialo en cualquier línea desde el menú de pausa. Las voces siguen en japonés. Los rótulos de las imágenes y los videos están redibujados en inglés, y los de los menús, también en español.</p>
+          <h3>Añadido para el navegador</h3>
+          <ul>
+            <li>Un menú de pausa, dibujado como el menú del sistema del juego</li>
+            <li>Modo automático y pantalla completa</li>
+            <li>Guardado en cualquier línea de texto, salvo en el prólogo, y autoguardado en cada mapa</li>
+          </ul>
+          <h3>Controles</h3>
+          <dl>
+            <div><dt>Siguiente línea</dt><dd>Clic, toque, Enter o Espacio</dd></div>
+            <div><dt>Menú de pausa</dt><dd>Esc o P, la esquina superior derecha o deslizar hacia abajo</dd></div>
+            <div><dt>Menús y mapa</dt><dd>Flechas y Enter, o el mouse</dd></div>
+            <div><dt>Líneas anteriores</dt><dd>Re Pág, flecha arriba o rueda hacia arriba</dd></div>
+            <div><dt>Ocultar el texto</dt><dd>H</dd></div>
+            <div><dt>Avance rápido</dt><dd>Mantener presionado Ctrl</dd></div>
+          </dl>
+          <h3>Partidas guardadas</h3>
+          <p>Las partidas y la configuración se guardan en este navegador, asociadas a esta dirección web. Si borras los datos del sitio, se pierden.</p>
+          <p>Juega en Chrome o en otro navegador basado en Chromium. Safari y Firefox no se han probado.</p>
+        </div>
+        <div lang="ja">
+          <h3>概要</h3>
+          <p>2006年発売のPlayStation 2用ゲーム『シークレット・オブ・エヴァンゲリオン』の、非公式のブラウザ版です。ゲームのスクリプトそのものを、オリジナルの画像・音声・音楽・ムービーとともに動かしています。メニューとマップは、ゲームのプログラムをもとに作り直し、位置や速さ、効果音まで再現しています。</p>
+          <p>ソースコード：<a href="https://github.com/waifwu/EvaSecret">github.com/waifwu/EvaSecret</a></p>
+          <h3>言語</h3>
+          <p>ストーリーは英語・スペイン語・日本語で読めます。メインページで選べるほか、ポーズメニューからいつでも切り替えられます。音声は日本語のままです。画像とムービーの中の文字は英語でも、メニューの文字はスペイン語でも描き直してあります。</p>
+          <h3>ブラウザ版で追加したもの</h3>
+          <ul>
+            <li>ゲームのシステムメニューに似せて描いたポーズメニュー</li>
+            <li>オートモードとフルスクリーン</li>
+            <li>どこでもセーブ（プロローグ中を除く）と、マップ画面でのオートセーブ</li>
+          </ul>
+          <h3>操作</h3>
+          <dl>
+            <div><dt>メッセージ送り</dt><dd>クリック、タップ、Enterキー、Spaceキー</dd></div>
+            <div><dt>ポーズメニュー</dt><dd>EscかPキー、画面右上、または下にスワイプ</dd></div>
+            <div><dt>メニューとマップ</dt><dd>矢印キーとEnterキー、またはマウス</dd></div>
+            <div><dt>バックログ</dt><dd>Page Upキー、↑キー、ホイールを上に回す</dd></div>
+            <div><dt>ウィンドウを消す</dt><dd>Hキー</dd></div>
+            <div><dt>早送り</dt><dd>Ctrlキーを押したまま</dd></div>
+          </dl>
+          <h3>セーブデータ</h3>
+          <p>セーブデータと設定は、このアドレスのサイトデータとして、このブラウザに保存されます。サイトデータを消去すると、どちらも消えます。</p>
+          <p>ChromeなどのChromium系ブラウザで遊んでください。SafariとFirefoxでは動作を確認していません。</p>
+        </div>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
 
     <section id="downloads" class="page" aria-labelledby="downloads-title" hidden>
-      <h2 id="downloads-title"><img src="assets/images/FRONT_DOWNLOADS_TITLE.png" width="198" height="56" alt="Downloads"></h2>
+      <h2 id="downloads-title"><img src="assets/images/FRONT_DOWNLOADS_TITLE.webp" data-es="assets/images/es/FRONT_DOWNLOADS_TITLE.webp" data-ja="assets/images/FRONT_DOWNLOADS_TITLE.webp" width="198" height="56" alt="Downloads" data-say="downloads"></h2>
       <div class="box"><div class="body">
-        <p>This game has no app to download. It plays here, in the browser.</p>
-        <p>Both <a href="#games">other games</a> have apps, on their own pages.</p>
+        <div lang="en">
+          <p>This game has no app to download. It plays here, in the browser.</p>
+          <p>Both <a href="#games">other games</a> have apps, on their own pages.</p>
+        </div>
+        <div lang="es">
+          <p>Este juego no tiene una aplicación para descargar: se juega aquí, en el navegador.</p>
+          <p>Los <a href="#games">otros dos juegos</a> sí tienen aplicaciones, en sus propias páginas.</p>
+        </div>
+        <div lang="ja">
+          <p>このゲームには、ダウンロードするアプリはありません。このページから、ブラウザでそのまま遊べます。</p>
+          <p><a href="#games">他の2作</a>のアプリは、それぞれのページにあります。</p>
+        </div>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
 
     <section id="games" class="page" aria-labelledby="games-title" hidden>
-      <h2 id="games-title"><img src="assets/images/FRONT_OTHER_GAMES_TITLE.png" width="218" height="56" alt="Other games"></h2>
+      <h2 id="games-title"><img src="assets/images/FRONT_OTHER_GAMES_TITLE.webp" data-es="assets/images/es/FRONT_OTHER_GAMES_TITLE.webp" data-ja="assets/images/FRONT_OTHER_GAMES_TITLE.webp" width="218" height="56" alt="Other games" data-say="games"></h2>
       <div class="box"><div class="body">
-        <ul class="games">
+        <ul class="games" lang="en">
           <li><a href="https://ayanami.date/"><strong>Girlfriend of Steel</strong> <span>Evangelion visual novel, for browser, Windows, Mac and Android</span></a></li>
           <li><a href="https://second.ayanami.date/"><strong>Girlfriend of Steel 2nd</strong> <span>Evangelion visual novel, for browser, Windows, Mac and Android</span></a></li>
         </ul>
+        <ul class="games" lang="es">
+          <li><a href="https://ayanami.date/"><strong>Girlfriend of Steel</strong> <span>Novela visual de Evangelion, para navegador, Windows, Mac y Android</span></a></li>
+          <li><a href="https://second.ayanami.date/"><strong>Girlfriend of Steel 2nd</strong> <span>Novela visual de Evangelion, para navegador, Windows, Mac y Android</span></a></li>
+        </ul>
+        <ul class="games" lang="ja">
+          <li><a href="https://ayanami.date/"><strong>鋼鉄のガールフレンド</strong> <span>エヴァンゲリオンのアドベンチャーゲーム。ブラウザ、Windows、Mac、Androidで遊べます。</span></a></li>
+          <li><a href="https://second.ayanami.date/"><strong>鋼鉄のガールフレンド2nd</strong> <span>エヴァンゲリオンのアドベンチャーゲーム。ブラウザ、Windows、Mac、Androidで遊べます。</span></a></li>
+        </ul>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
   </div>
+  <script>
+    // The main page opens in the language chosen last, or else in the browser's own: picked here, before it is first drawn. js/front.js switches it.
+    { const intro = document.getElementById('intro'), pictures = intro.querySelectorAll('img[data-es]'), known = ['en', 'es', 'ja']; let chosen;
+      for (const img of pictures) img.dataset.en = img.getAttribute('src'); // each picture's English, beside its Spanish and Japanese
+      try { chosen = JSON.parse(localStorage.getItem('soe.settings')).language; } catch { /* none chosen yet */ }
+      if (!known.includes(chosen)) chosen = (navigator.languages ?? []).map(l => l.slice(0, 2).toLowerCase()).find(l => known.includes(l)) ?? 'en';
+      if (chosen !== 'en') { intro.lang = chosen; for (const img of pictures) img.src = img.dataset[chosen]; } }
+  </script>
 </main>
 </body>
 </html>

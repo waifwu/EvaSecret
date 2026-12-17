@@ -3,8 +3,13 @@
 /* Colours are the game's own: its warm text colour, on black. */
 :root { --ink: #ffd491; --ground: #000; --panel: #17130f; --line: #5c4a33; color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; } /* a swipe down opens the pause menu (js/phone.js), never the phone's pull-to-reload */
+html { -webkit-tap-highlight-color: transparent; } /* phones flash what is tapped in blue, which here is the whole screen */
 body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--ground); color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; }
+/* An upright iPhone: the page lies on its side, its top along the right edge of the screen. See js/phone.js. */
+@media (orientation: portrait) {
+  .turned body { position: fixed; top: 0; left: 100%; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top); }
+}
 main { container-type: size; display: grid; place-items: center; min-height: 0; }
 [hidden] { display: none !important; }
 button, select { font: inherit; color: inherit; }

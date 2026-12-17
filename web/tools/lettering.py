@@ -1,5 +1,6 @@
 # Draws English lettering the way the game's own art does it: the same faces, outlines, fills and glows, at the game's own resolution.
-# Used by english_art.py and english_movies.py. Needs Pillow, numpy and scipy, and the fonts that come with macOS.
+# Used by the english_*.py scripts. Needs Pillow, numpy and scipy, and the fonts that come with macOS.
+import json,sys
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from scipy import ndimage as nd
@@ -12,6 +13,7 @@ FACES={ # chosen by laying them over the Latin letters in the game's art
  'gothic':('/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc',0,0),
  'narrow':('/System/Library/Fonts/HelveticaNeue.ttc',4,0),      # "SYSTEM MENU"
  'title':(SUP+'Arial Bold.ttf',0,0),                           # "NEW GAME" and "EXTRA MODE"
+ 'mincho':('/System/Library/Fonts/ヒラギノ明朝 ProN.ttc',2,.06), # the Japanese on the mode menu's buttons: W6, thickened, is the nearest a Mac has
 }
 PLAIN=ImageFont.Layout.BASIC  # Pillow's other way of spacing letters, used where it finds one more library, gives slightly different widths
 _fonts={}
@@ -21,6 +23,16 @@ def face(name,cap):
     if k not in _fonts:
         path,i,_=FACES[name]; t=ImageFont.truetype(path,1000,index=i,layout_engine=PLAIN); b=t.getbbox('H',anchor='ls'); _fonts[k]=ImageFont.truetype(path,max(1,round(1000*cap*SS/-b[1])),index=i,layout_engine=PLAIN)
     return _fonts[k]
+def started():
+    """What a script was started with: <data_bin> <web> [names ...]. With --es among them it draws Spanish, with --ja Japanese, otherwise English."""
+    flags={'--es':'es','--ja':'ja'}; given=[a for a in sys.argv[1:] if a not in flags]
+    return given[0],given[1],given[2:],next((flags[a] for a in sys.argv[1:] if a in flags),'en')
+def wording(src,name,lang):
+    """The words to draw: art.json and its like for English, art_es.json for Spanish."""
+    return json.load(open(f'{src}/translation/{name}{"" if lang=="en" else "_"+lang}.json',encoding='utf-8'))
+def rise(text,name):
+    """How far accents stand above the capitals, as a part of their height. 0 for a text without any."""
+    f=face(name,100); r=f.getbbox(text,anchor='ls')[1]/f.getbbox('H',anchor='ls')[1]-1; return r if r>.1 else 0
 def measure(text,name,cap,squeeze=1,track=0):
     f=face(name,cap); return (f.getlength(text)/SS+track*(len(text)-1))*squeeze
 def fit(text,name,cap,width,squeeze=1,least=.6,track=0):

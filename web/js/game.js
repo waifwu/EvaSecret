@@ -1,6 +1,6 @@
 // Connects the script to the picture, text, sound and menus.
 import { Script, VM, Vars, RESULT, CHOICE, strings } from './vm.js';
-import { Art, Reel } from './art.js';
+import { Art, Reel, picture } from './art.js';
 import { Stage, TICK } from './stage.js';
 import { Messages } from './messages.js';
 import { Sound, fromPercent, voiceFile } from './sound.js';
@@ -8,25 +8,33 @@ import { Console } from './console.js';
 import { Screens, PAUSE, plate } from './screens.js';
 import { now, after, hold } from './clock.js';
 import { ready } from './front.js';
+import { phone, landscape, onSwipeDown } from './phone.js';
 import { Prefetcher } from './prefetch.js';
 import { ASKS } from './lookahead.js';
 const $ = id => document.getElementById(id), STORE = 'soe.';
 const AUTO = 0, CHAPTER = 10; // saves the game makes itself: at every map, and at the first map of a chapter
 const SLOTS = Array.from({ length: 20 }, (_, i) => (i % 10 ? i : 20 + i / 10)); // where the player's 20 slots are kept: 0 and 10 were taken, so those two went to 20 and 21
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(STORE + key)) ?? fallback; } catch { return fallback; } };
-const write = (key, value) => { try { localStorage.setItem(STORE + key, JSON.stringify(value)); return null; } catch { return 'This browser has no room left for saves.'; } };
+const write = (key, value) => { try { localStorage.setItem(STORE + key, JSON.stringify(value)); return null; } catch { return 'full'; } }; // null once written
 const never = () => new Promise(() => {});
 const TONGUES = [['en', 'ENGLISH TEXT'], ['es', 'SPANISH TEXT'], ['ja', 'JAPANESE TEXT']]; // the story's languages, each with the plate that switches to it: the pause menu offers the next one
-const WORDS = { en: { chapter: 'Chapter', prologue: 'Prologue', end: 'Finished' }, es: { chapter: 'Capítulo', prologue: 'Prólogo', end: 'Terminado' }, ja: { chapter: 'Chapter', prologue: 'Prologue', end: '終了' } }; // in the title of a save
+const OWN = { start: 'Start of chapter', autosave: 'Autosave', full: 'This browser has no room left for saves.', quiet: 'Nothing has been said in this scene yet.' }; // the player's own words on its screens, in English for Japanese too
+const WORDS = { en: { chapter: 'Chapter', prologue: 'Prologue', end: 'Finished', ...OWN }, es: { chapter: 'Capítulo', prologue: 'Prólogo', end: 'Terminado', start: 'Inicio del capítulo', autosave: 'Autoguardado', full: 'Este navegador ya no tiene espacio para guardar partidas.', quiet: 'Todavía no se ha dicho nada en esta escena.' }, ja: { chapter: 'Chapter', prologue: 'Prologue', end: '終了', ...OWN } }; // in the title of a save, and on the player's screens
 const UNDER = ['next', 'text', 'screens', 'corner']; // what the pause menu covers
 // Chrome hands Escape to the page in full screen when asked, so that it opens the menu; holding it down still leaves full screen.
-const fullScreen = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } } catch (e) { console.warn(e.message); } };
+const fullScreen = async () => {
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    if (document.fullscreenEnabled) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (!phone) await navigator.keyboard?.lock?.(['Escape']); } // Chrome on Android never answers that lock
+  } catch (e) { console.warn(e.message); }
+  if (phone) await landscape(); // only a full-screen page may turn the screen
+};
 
 class Game {
   constructor({ script, table, images, voices, map, places, album, chart, translations }) {
     Object.assign(this, { translations, voices, waits: new Set(), era: 0, fast: false, auto: false, items: [], skipTo: null, unknown: new Set(), settings: { speed: 2, language: 'en', ...read('settings', {}) } });
     this.script = new Script(script); this.vars = new Vars(table); this.album = { list: album, unlocks: new Set(album.map(a => a[0])), seen: new Set() }; this.readSystem();
-    this.art = new Art({ ...images, PAUSE }, translations.en?.art); this.messages = new Messages($('text')); this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.overlay = new Screens($('pause'), this, places, true); this.speak(this.settings.language);
+    this.art = new Art({ ...images, PAUSE }, { en: translations.en?.art, es: translations.es?.art }); this.messages = new Messages($('text')); this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.overlay = new Screens($('pause'), this, places, true); this.speak(this.settings.language);
     this.sound = new Sound(this.settings.levels); const calm = matchMedia('(prefers-reduced-motion: reduce)'); const set = () => { this.stage.calm = calm.matches; }; set(); calm.onchange = set;
     const clip = path => this.sound.clip(path), wanted = need => !(need.kind === 'voice' && this.fast) && need.name !== this.sound.playing.get('music')?.path; // fast-forward plays no voices, and music already playing goes on
     this.prefetch = new Prefetcher({ script: this.script, voices }, { picture: name => this.art.load(name), voice: clip, effects: clip, music: clip }, wanted);
@@ -36,10 +44,11 @@ class Game {
   // It looks from the command `vm` stands in, whose arguments are `raw`, or with none from its next step. Where the player decides or has just decided (`asks`) it always looks again, unless fast-forward hurries on.
   ahead(raw, asks = false, vm = this.vm) { if (vm) this.prefetch.ahead(vm, raw, asks && !this.fast, () => ({ vars: this.vars.copy(), items: [...this.items], preset: new Map(this.stage.preset) })); }
   // ---- Language. The story runs from the Japanese script; data/en.json and data/es.json hold the English and the Spanish for every text, by its place in that script.
-  // en.json also lists the pictures and movies with English lettering. Spanish has none of its own and shows those.
+  // Each also lists the pictures and movies redrawn with its lettering. Where Spanish has none of its own, it shows the English one.
   get translation() { return this.translations[this.settings.language]; } // none for Japanese, or when the file is missing
   get tongue() { return this.translation ? this.settings.language : 'ja'; }
-  speak(language) { this.settings.language = language; this.messages.latin = this.art.english = !!this.translation; for (const id of ['text', 'screens', 'pause']) $(id).lang = this.tongue; this.retell(); for (const item of this.items) if (item.raw !== undefined) item.text = this.option(item.raw); this.screens.relabel(); }
+  speak(language) { this.settings.language = language; this.messages.latin = !!this.translation; this.art.tongue = this.tongue; for (const id of ['text', 'screens', 'pause']) $(id).lang = this.tongue; this.retell(); for (const item of this.items) if (item.raw !== undefined) item.text = this.option(item.raw); this.screens.relabel(); this.corner(); }
+  get words() { return WORDS[this.tongue]; }
   translate(text, at = this.vm.at) { return this.translation?.text[at.toString(16).padStart(6, '0')] ?? text; }
   retell() { this.messages.retell((raw, at) => this.translate(raw, at)); }
   remember() { this.settings.levels = this.sound.level; write('settings', this.settings); }
@@ -67,7 +76,10 @@ class Game {
   setFast(on) { if (this.fast === on) return; if (on && this.messages.away) this.hideText(false); this.fast = on; this.showMode(); $('text').ariaLive = on ? 'off' : 'polite'; if (on) { this.sound.stop('voice'); for (const w of [...this.waits]) if (w.fast) w.done(); } }
   setAuto(on) { this.auto = on; this.showMode(); this.resume(); }
   // While the story runs by itself, a lit plate in the corner says so; pressing it ends that.
-  showMode() { const b = $('mode'), name = this.fast ? 'FAST FORWARD' : 'AUTO'; b.hidden = !this.fast && !this.auto; b.firstChild.src = `assets/images/${PAUSE.f[plate(name, 1)][0]}`; b.ariaLabel = this.fast ? 'Stop fast-forward' : 'Stop auto'; }
+  showMode() { const b = $('mode'), name = this.fast ? 'FAST FORWARD' : 'AUTO'; b.hidden = !this.fast && !this.auto; b.firstChild.src = this.plateArt(name, 1); b.ariaLabel = this.fast ? 'Stop fast-forward' : 'Stop auto'; }
+  // The plates in the corner are the pause menu's own, in the language chosen.
+  plateArt(name, lit) { const file = PAUSE.f[plate(name, lit)][0]; return picture(file, this.art.folder(file)); }
+  corner() { const [normal, lit] = $('menu').children; normal.src = this.plateArt('PAUSE', 0); lit.src = this.plateArt('PAUSE', 1); if (!$('mode').hidden) this.showMode(); }
   resume() { this.autoTimer?.(); }
   // The story's text has started after another screen: the way into the pause menu shows itself in the corner for 3 seconds. `telling` lasts until the next screen.
   tell() {
@@ -133,8 +145,8 @@ class Game {
 
   // ---- Saves hold the exact moment, so a game continues at the same line.
   canSave() { return !!this.safe && this.vm && !this.vm.stopped; }
-  slots(mine) { return [...SLOTS.map((n, i) => ({ n, label: `Slot ${i}` })), ...(mine ? [] : [{ n: CHAPTER, label: 'Start of chapter', own: true }, { n: AUTO, label: 'Autosave', own: true }])].map(s => ({ ...s, save: read(`save${s.n}`, null) })); }
-  store(slot, moment) { return write(`save${slot}`, moment) ?? this.writeSystem(); }
+  slots(mine) { return [...SLOTS.map((n, i) => ({ n, label: `Slot ${i}` })), ...(mine ? [] : [{ n: CHAPTER, label: this.words.start, own: true }, { n: AUTO, label: this.words.autosave, own: true }])].map(s => ({ ...s, save: read(`save${s.n}`, null) })); }
+  store(slot, moment) { return (write(`save${slot}`, moment) ?? this.writeSystem()) && this.words.full; }
   // The tutorial comes before the first chapter, though the script already counts it as that one. Nothing can be saved in the prologue.
   get tutorial() { const { labels } = this.script, { at } = this.safe; return at >= labels.get('TUTORIAL') && at < labels.get('PROLOGUE'); }
   moment() {
@@ -274,7 +286,7 @@ class Game {
       case 222: if (this.saving === 0) this.readSystem(); else if (this.saving === 1) this.writeSystem(); else await screens.row(this.saving === 3); this.result(0); return;
     }
   }
-  video(name) { return `assets/movie/${this.translation && this.translations.en?.movies.includes(name) ? 'en/' : ''}${name}.mp4`; }
+  video(name) { const own = this.translation && [this.tongue, 'en'].find(t => this.translations[t]?.movies?.includes(name)); return `assets/movie/${own ? `${own}/` : ''}${name}.mp4`; } // its own lettering, else the English, else the original
   async movie(file) {
     const name = Art.key(file), v = $('movie'), [x, y, w, h] = this.rect ?? [0, 0, 640, 448]; for (const [k, n] of Object.entries({ x, y, w, h })) v.style.setProperty(`--${k}`, n);
     v.src = this.video(name); v.volume = this.sound.level.music ** 2; v.hidden = false;
@@ -289,13 +301,18 @@ const fonts = ['500 21px Inter', '500 22px "Noto Sans JP"'].map(font =>
 const data = Promise.all([file('SOE.G2', 'arrayBuffer'), file('vars.json'), file('images.json'), file('voices.json'), file('map.json'), file('places.json'), file('album.json'), file('chart.json'), ...['en.json', 'es.json'].map(name => file(name).catch(() => null)), ...fonts]);
 const begin = $('begin');
 try {
-  const [script, table, images, voices, map, places, album, chart, en, es] = await data; ready();
+  const [script, table, images, voices, map, places, album, chart, en, es] = await data;
+  const languages = TONGUES.map(([t]) => t).filter(t => t === 'ja' || { en, es }[t]), wished = $('intro').lang; // the main page's: the one chosen last, or the browser's (index.html)
+  ready(languages, languages.includes(wished) ? wished : languages[0], language => write('settings', { ...read('settings', {}), language }));
   begin.onclick = () => {
+    if (phone) fullScreen(); // first, while the browser still counts this as the tap; not waited for, as some browsers never answer
+    write('settings', { ...read('settings', {}), language: $('intro').lang }); // the story starts in the main page's language, even one only guessed
     $('intro').remove(); $('stage').inert = false; const game = window.game = new Game({ script, table, images, voices, map, places, album, chart, translations: { en, es } }); const fromKeys = new Set(); $('next').focus({ preventScroll: true });
     $('next').onclick = () => { if (game.fast) game.setFast(false); game.next(); };
     $('text').onclick = () => { if (getSelection().isCollapsed) $('next').click(); }; $('movie').onclick = () => game.next();
     $('problem-title').onclick = () => game.toTitle(); document.onfullscreenchange = () => game.overlay.again?.();
     // The corner. A press there leaves the keyboard with the story.
+    onSwipeDown($('stage'), () => { if (!game.paused) game.pauseMenu(); }); // on a touch screen, as P does with keys
     $('corner').onmousedown = e => e.preventDefault(); $('menu').onclick = () => game.pauseMenu(); $('mode').onclick = () => { if (game.fast) game.setFast(false); else game.setAuto(false); };
     const plain = e => !e.ctrlKey && !e.metaKey && !e.altKey, reading = e => game.stage.prompt && !game.paused && !document.querySelector('.screen, dialog[open]') && plain(e);
     $('stage').addEventListener('wheel', e => { if (e.deltaY < -20 && reading(e)) game.screens.history(); }, { passive: true });
@@ -311,4 +328,4 @@ try {
     addEventListener('keyup', e => { if (e.key === 'Control' && fromKeys.delete('Control')) game.setFast(false); }); addEventListener('blur', () => { if (fromKeys.delete('Control')) game.setFast(false); });
     game.start(game.fresh('START'));
   };
-} catch (e) { begin.hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see web/README.md if files are missing.`; }
+} catch (e) { begin.hidden = $('tongue').hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see web/README.md if files are missing.`; }

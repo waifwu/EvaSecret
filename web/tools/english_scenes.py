@@ -1,4 +1,4 @@
-# Redraws the Japanese written inside the story pictures (letters, graffiti, documents, signs) in English, into web/assets/images/en.
+# Redraws the Japanese written inside the story pictures (letters, graffiti, documents, signs) in English, as PNG masters in data_bin/redrawn/images/en; pack_images.py then makes the player's WebP.
 # The words and the hand-drawn strokes come from data_bin/translation/art-scenes.json. Usage: python3 english_scenes.py <data_bin> <web> [picture ...]
 import json,os,sys
 import numpy as np
@@ -6,7 +6,7 @@ from PIL import Image,ImageDraw
 from scipy import ndimage as nd
 import lettering as L
 from lettering import SS,face,small,over,load,save
-SRC,WEB=sys.argv[1:3]; ONLY=set(sys.argv[3:]); OUT=WEB+'/assets/images/en/'; os.makedirs(OUT,exist_ok=True)
+SRC,WEB=sys.argv[1:3]; ONLY=set(sys.argv[3:]); OUT=SRC+'/redrawn/images/en/'; os.makedirs(OUT,exist_ok=True)
 T=json.load(open(SRC+'/translation/art-scenes.json',encoding='utf-8')); INDEX=json.load(open(WEB+'/data/images.json'))
 SUP=L.SUP; MIN='/System/Library/Fonts/ヒラギノ明朝 ProN.ttc'
 L.FACES.update({'stamp':('/System/Library/Fonts/Avenir Next Condensed.ttc',0,0),'hand':(SUP+'Bradley Hand Bold.ttf',0,0),'bodoni':(SUP+'Bodoni 72.ttc',2,0),'bolditalic':(SUP+'Times New Roman Bold Italic.ttf',0,0),'mincho':(MIN,2,0),'mincho3':(MIN,0,0),'times':(SUP+'Times New Roman.ttf',0,0),'timesbold':(SUP+'Times New Roman Bold.ttf',0,0),
