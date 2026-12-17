@@ -14,7 +14,7 @@ The page opens on a main page with four buttons: PLAY, ABOUT, DOWNLOADS and OTHE
 
 On a phone PLAY also goes to full screen and turns the screen to landscape; WINDOW in the pause menu leaves both. A swipe down opens the pause menu; the page no longer reloads when pulled down. An iPhone allows a page neither, so there the game lies on its side while the phone is upright.
 
-The `assets` and `data` folders hold copyrighted game files taken from your own disc. Keep them to yourself: don't upload this folder or put it on a public site.
+The `assets` and `data` folders hold copyrighted game files taken from your own disc, and `data` also holds the English and Spanish text. Never commit them; `.gitignore` keeps them out of git. Putting the site on Cloudflare (below) makes them public.
 
 ## Language
 
@@ -73,6 +73,24 @@ Measured:
 
 - `node web/test/lookahead.mjs 80 3` plays the script without a browser, answering as a player would; the second number changes which places it picks. Along four routes of 14 to 41 places on the map, 764 of 768 pictures, 1248 of 1249 voices, all 35 effects and 45 of 46 pieces of music had been loaded, with a wait of the game's in between, before the scene first asked for them. About three in ten pictures loaded were never shown: mostly the first ones of places and choices not taken.
 - In the browser, through a line slowed to 150 ms a request and 4 MB/s, from PLAY through the title, the mode menu and 70 seconds of the prologue: without loading ahead, none of the 27 pictures, 12 voices and 2 pieces of music were ready when first asked for, and the scene waited 8.6 seconds in all. With it, all were ready but the 3 pictures shown the moment PLAY is pressed, and the scene waited 0.3 seconds.
+
+## Putting it on Cloudflare
+
+The site is static: every file goes up as it is, and nothing runs on Cloudflare but its file serving, as with the other two games' sites. [wrangler.toml](../wrangler.toml) names the folder and the Pages project, `evasecret`. From the repository's top folder, with a Cloudflare account (Wrangler is fetched by `npx` the first time, and asks you to sign in):
+
+```bash
+npx wrangler pages deploy web --project-name evasecret
+```
+
+The first time, it offers to create the project and asks for its production branch: give `main`. The site is then at `https://evasecret.pages.dev`, or under a slightly different name if that one is taken. Use Wrangler rather than the dashboard, whose drag-and-drop upload takes at most 1,000 files; the site has about 10,000.
+
+- **It is public.** It holds the game's pictures, voices, music, movies and script, and the English and Spanish text. Once it is up, anyone with the address can open it and fetch them. Cloudflare Access can put a sign-in in front of it from the dashboard. The tools, the tests and this README go up too; they are on GitHub already.
+- **Movies.** Pages answers a request for part of a file with just that part, which Safari needs to play a video (checked on ayanami.date, which is on Pages too). A Worker's static assets send the whole file instead, so this is a Pages site rather than a Worker. Sounds are fetched whole either way.
+- **Not found.** `404.html` makes Pages answer an address it has no file for with a 404, as `serve.mjs` does. Without it Pages would take the site for a single-page app and send `index.html` instead, which the player would read as the missing file.
+- **Branches.** Wrangler reads the branch from git. A deploy from any branch but `main` makes a preview at `<branch>.evasecret.pages.dev` and leaves the site as it was.
+- **Limits.** Pages takes up to 20,000 files on the free plan, each at most 25 MiB. The largest here, the ending movie, is 23.1 MiB, so a bigger encode of it would not fit.
+- **Saves** belong to the address: saves made at localhost do not show up on the Cloudflare site.
+- **On a domain of your own**, set the zone's Browser Cache TTL (Caching → Configuration) to Respect Existing Headers. Otherwise Cloudflare's default of 4 hours overrides the `max-age=0` Pages sends, and a new version reaches players who have been before only hours later.
 
 ## Files
 

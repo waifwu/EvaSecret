@@ -1,0 +1,6 @@
+# Cloudflare Pages: `npx wrangler pages deploy web --project-name evasecret`, from this folder, puts web/ up as it is (web/README.md).
+# The site is static: no Functions, nothing runs on Cloudflare but its file serving. Pages answers a request for part of a file
+# with just that part, which Safari needs to play the movies; a Worker's static assets would send the whole file instead.
+name = "evasecret"
+pages_build_output_dir = "web"
+compatibility_date = "2026-12-17"

@@ -6,3 +6,6 @@ disc/
 decompiled/
 
 .DS_Store
+
+# Wrangler's local cache, with the Cloudflare account it signed in to (wrangler.toml)
+.wrangler/
