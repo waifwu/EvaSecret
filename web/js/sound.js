@@ -2,6 +2,10 @@
 // The program counts loudness in percent of 96 decibels: 100 is full, each 10 less is 9.6 dB quieter. This gives the matching level.
 export const fromPercent = p => (p ? 10 ** (-2.4 * (1 - p / 100)) : 0);
 const LEVELS = { music: fromPercent(80), effects: fromPercent(90), voice: fromPercent(90) }; // the game's own starting mix
+// The files under assets/sound that the script's numbers name. A number with ! is one of the system's own sounds.
+export const musicFile = n => `BGM/bgm_${String(parseInt(n, 10)).padStart(2, '0')}.adx`;
+export const effectFile = n => { const id = String(parseInt(n.replace('!', ''), 10)).padStart(2, '0'); return n.startsWith('!') ? `SYS_SE/sys_se_${id}.adx` : `ENV_SE/sse${id}.adx`; };
+export const voiceFile = clip => `VOICE/${clip}.adx`;
 
 export class Sound {
   // Voices and the scene's effects have an audio context of their own, which stands still in a pause. Music and the menus' sounds play on.
@@ -23,9 +27,9 @@ export class Sound {
     })();
     this.clips.set(path, c); c.catch(() => this.clips.delete(path)); if (this.clips.size > 24) this.clips.delete(this.clips.keys().next().value); return c;
   }
-  // `slot` names what this replaces: 'music', 'voice', or an effect channel. 'seui' is the menus' channel.
+  // `slot` names what this replaces: 'music', 'voice', or an effect channel. 'seui' is the menus' channel. `onPlay(kind, path)` hears of each.
   play(kind, slot, path) {
-    this.stop(slot); const p = { path }; p.ended = new Promise(r => { p.finish = r; }); this.playing.set(slot, p);
+    this.onPlay?.(kind, path); this.stop(slot); const p = { path }; p.ended = new Promise(r => { p.finish = r; }); this.playing.set(slot, p);
     const over = () => { p.finish(); if (this.playing.get(slot) === p) this.playing.delete(slot); }, bus = this.bus[slot === 'seui' ? 'menu' : kind];
     this.clip(path).then(({ buffer, loop }) => {
       if (p.stopped) return; const src = p.src = bus.context.createBufferSource(); src.buffer = buffer;
@@ -39,8 +43,8 @@ export class Sound {
     if (fade) { p.gain.gain.setValueAtTime(1, t); p.gain.gain.linearRampToValueAtTime(0, t + fade / 1000); p.src.stop(t + fade / 1000); } else p.src.stop();
   }
   ended(slot) { return this.playing.get(slot)?.ended ?? Promise.resolve(); }
-  music(n) { const path = `BGM/bgm_${String(parseInt(n, 10)).padStart(2, '0')}.adx`; if (this.playing.get('music')?.path !== path) this.play('music', 'music', path); }
-  effect(channel, n) { const own = n.startsWith('!'), id = String(parseInt(n.replace('!', ''), 10)).padStart(2, '0'); return this.play('effects', `se${channel}`, own ? `SYS_SE/sys_se_${id}.adx` : `ENV_SE/sse${id}.adx`); }
+  music(n) { const path = musicFile(n); if (this.playing.get('music')?.path !== path) this.play('music', 'music', path); }
+  effect(channel, n) { return this.play('effects', `se${channel}`, effectFile(n)); }
   click(n) { this.effect('ui', `!${n}`); }
   silence() { for (const slot of [...this.playing.keys()]) this.stop(slot); }
   // Ends what a pause was holding, when another game or the title follows instead of the rest of the scene.

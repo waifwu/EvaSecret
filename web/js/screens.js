@@ -4,6 +4,7 @@ import { Reel } from './art.js';
 import { StoryLayer } from './story-text.js';
 import { TICK } from './stage.js';
 import { after } from './clock.js';
+import { OPENS } from './console.js';
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const place = (e, x, y, w, h) => { for (const [k, v] of Object.entries({ x, y, w, h })) e.style.setProperty(`--${k}`, v); e.classList.add('at'); return e; };
 // The outline of a bar in the art, in percent of its button: that much of the art lights up when the bar is selected.
@@ -87,7 +88,7 @@ export class Screens {
   }
 
   async title(start = 0) {
-    const [bg, menu] = await this.load('TITLE_BG', 'TL_MENU'), node = el('div'), sea = place(el('video', { src: 'assets/movie/RTT2.mp4', muted: true, loop: true, playsInline: true, ariaHidden: 'true' }), 0, 0, 640, 448);
+    const [bg, menu] = await this.load(...OPENS[142]), node = el('div'), sea = place(el('video', { src: 'assets/movie/RTT2.mp4', muted: true, loop: true, playsInline: true, ariaHidden: 'true' }), 0, 0, 640, 448);
     node.append(sea, this.image(bg, 0, 0, 0)); if (!this.calm) sea.play().catch(() => {}); this.lit = null;
     return this.ask(node, done => {
       const items = [[0, 1, 'New game', 0, 5, 50], [3, 4, 'Continue', 1, 2, 50], [6, 7, 'Options', 2, 2, 20], [9, 10, 'Extra', 3, 2, 20]];
@@ -100,7 +101,7 @@ export class Screens {
 
   // The menu after "New game", and the same menu with other items for Extra.
   async mode(extra) {
-    const [bg, art] = await this.load('MODE_BG01', 'MODE01'), node = el('div'); node.append(this.image(bg, 0, 0, 0), this.image(art, 12, 320, 240), this.image(art, extra ? 10 : 11, 112, 20)); this.lit = null; let back;
+    const [bg, art] = await this.load(...OPENS[182]), node = el('div'); node.append(this.image(bg, 0, 0, 0), this.image(art, 12, 320, 240), this.image(art, extra ? 10 : 11, 112, 20)); this.lit = null; let back;
     return this.ask(node, done => {
       const [a, b] = extra ? [[4, 'Scenario chart'], [6, 'Picture album']] : [[0, 'Tutorial'], [2, 'Main game']]; back = () => { this.click(3); done(2); };
       node.append(this.button(art, a[0], a[0] + 1, 320, 152, a[1], () => done(0)), this.button(art, b[0], b[0] + 1, 320, 224, b[1], () => done(1)), this.button(art, 8, 9, 320, 336, 'Back', () => done(2))); node.querySelector('button').focus();
@@ -147,7 +148,7 @@ export class Screens {
 
   // Story choices: [{ text }], answered with the index. As in the original nothing is selected until you move.
   async choice(items, style) {
-    const [art] = await this.load('W_SLCT'), base = { 0: 0, 3: 3, 6: 6 }[style] ?? 6, width = { 0: 264, 3: 144, 6: 381.6 }[base], row = 25.92, top = 224 - items.length * row / 2, node = el('div', { className: 'choices', role: 'group', ariaLabel: 'Choices', tabIndex: -1 });
+    const [art] = await this.load(...OPENS[0x1188]), base = { 0: 0, 3: 3, 6: 6 }[style] ?? 6, width = { 0: 264, 3: 144, 6: 381.6 }[base], row = 25.92, top = 224 - items.length * row / 2, node = el('div', { className: 'choices', role: 'group', ariaLabel: 'Choices', tabIndex: -1 });
     node.append(this.image(art, base, 320, top - 22), ...items.map((_, i) => this.image(art, base + 1, 320, top + row * i)), this.image(art, base + 2, 320, top + row * items.length));
     return this.ask(node, done => {
       items.forEach((item, i) => {
@@ -160,7 +161,7 @@ export class Screens {
 
   // A question box. Answers 0 for yes and 1 for no.
   async box(kind, host) {
-    const [art] = await this.load('W_DIALG'), q = ASK[kind], { tongue } = this.game, text = q[tongue], lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.en });
+    const [art] = await this.load(...OPENS[202]), q = ASK[kind], { tongue } = this.game, text = q[tongue], lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.en });
     const top = own ? (lines === 1 ? 144 : 134) : (448 - rows * 26 - 92) * 0.45, end = top + 46 + 26 * rows, y = end - (own ? 16 : 13), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
     node.append(this.board((x, t) => {
       x.drawImage(art.frames[0].img, 77, top); for (let i = 0; i < rows; i++) x.drawImage(art.frames[1].img, 77, top + 46 + 26 * i); x.drawImage(art.frames[2].img, 77, end);

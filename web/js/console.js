@@ -3,6 +3,15 @@
 // Every movement is a generator that takes one step per 60th of a second, so fast-forward can simply run it to its end.
 import { Reel, shade } from './art.js';
 const WHITE = [1, 1, 1], towards = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
+// The pictures the program's own screens load, by the console request that opens them: the place list, the chapter result, the chart,
+// the gauges and the story map here, and in screens.js the title, the mode menu, a question and a story choice (its command, 0x1188).
+export const OPENS = { 101: ['CS_00', 'CS_01', 'CS_G1', 'CS_MENU', 'PLCXXX'], 111: ['RS_BG00', 'RS01', 'RS02'], 121: ['CHT_BG', 'CHT_01'], 131: ['CS_GAGE'], 151: ['CS_HEX'], 142: ['TITLE_BG', 'TL_MENU'], 182: ['MODE_BG01', 'MODE01'], 202: ['W_DIALG'], 0x1188: ['W_SLCT'] };
+// The places on offer, and the picture of each place's card.
+export const deckOf = vars => Array.from({ length: 10 }, (_, i) => vars.get('$view_card_deck', i)).filter(c => c > 0 && !(c & 0x8000));
+export const kindOf = (vars, card) => vars.table2('cardValInfo')[card * 6];
+export const plateOf = (vars, card) => vars.table2('CARD_IMAGE')[vars.table2('cardValInfo')[card * 6 + 4]];
+// The moves left after going to a place of this kind: an ending (0) or a 5 costs one, any other place gives one back.
+export const movesAfter = (left, kind) => ([0, 5].includes(kind) ? Math.max(0, left - 1) : Math.min(19, left + 1));
 
 class Part {
   constructor(owner) { this.owner = owner; this.reset(); }
@@ -25,10 +34,10 @@ class Part {
 class Cards extends Part {
   reset() { super.reset(); this.list = []; this.over = false; this.at = 0; this.top = 0; this.menu = 0; this.menuOpen = false; this.flash = this.ghost = null; this.number = 1; this.bar = null; }
   async open(first) {
-    const { vars } = this, info = vars.table2('cardValInfo'), images = vars.table2('CARD_IMAGE'), deck = Array.from({ length: 10 }, (_, i) => vars.get('$view_card_deck', i)).filter(c => c > 0 && !(c & 0x8000));
+    const { vars } = this, deck = deckOf(vars);
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } // the original deals them in random order
-    const files = deck.map(c => images[info[c * 6 + 4]]); await this.art('CS_00', 'CS_01', 'CS_G1', 'CS_MENU', 'PLCXXX'); const plates = await this.load(files);
-    const dealt = deck.map((card, i) => ({ card, kind: info[card * 6], file: files[i], get frame() { return plates[i].frames[0]; }, y: 182, on: true })), kept = first || this.over ? [] : this.list, { at } = this;
+    const files = deck.map(c => plateOf(vars, c)); await this.art(...OPENS[101]); const plates = await this.load(files);
+    const dealt = deck.map((card, i) => ({ card, kind: kindOf(vars, card), file: files[i], get frame() { return plates[i].frames[0]; }, y: 182, on: true })), kept = first || this.over ? [] : this.list, { at } = this;
     this.reset(); this.list = kept.length ? kept : dealt;
     const chapter = vars.get('$chapter'), signal = vars.table2('SIGNAL_TBL'), s = chapter * 20 + Math.max(0, Math.min((vars.get('$scc') - 1) * 2, 18));
     Object.assign(this, { shown: true, back: new Reel(this.S.CS_01, 0), chapter: vars.table2('CHAPTER_DATA')[chapter * 10 + 8], route: Math.min(vars.get('$rootNo'), 2), left: Math.max(0, Math.min(19, vars.get('$te'))), low: [signal[s], signal[s + 1]], at: kept.length ? at : this.middle });
@@ -51,7 +60,7 @@ class Cards extends Part {
   *opening(to) { while (this.menu !== to | this.slide()) { this.menu = towards(this.menu, to, 0.125); yield; } }
   toggle(open) { this.menuOpen = open; this.run(this.opening(open ? 1 : 0)); }
   // Going somewhere costs a move; the bonus scenes (kinds 1 to 4) give one.
-  pick() { const p = this.list[this.at]; this.sound(p.kind === 0 ? 7 : p.kind === 5 ? 9 : 8); this.over = p.kind === 0; this.willBe = [0, 5].includes(p.kind) ? Math.max(0, this.left - 1) : Math.min(19, this.left + 1); this.run(this.picking(p)); return { card: p.card, left: this.willBe }; }
+  pick() { const p = this.list[this.at]; this.sound(p.kind === 0 ? 7 : p.kind === 5 ? 9 : 8); this.over = p.kind === 0; this.willBe = movesAfter(this.left, p.kind); this.run(this.picking(p)); return { card: p.card, left: this.willBe }; }
   *picking(p) {
     if (p.kind === 0) for (let moving = true; moving;) { moving = false; for (const q of this.list) if (q !== p && q.on) { q.y = towards(q.y, 182, 7.65); q.gather = true; if (q.y === 182) q.on = false; else moving = true; } yield; }
     const both = [this.counting(p.kind === 0 || p.kind === 5), this.flashing(p)]; while (both.filter(g => !g.next().done).length) yield;
@@ -104,7 +113,7 @@ class Story extends Part {
     return vars.get('$flag', own) ? kind : vars.get('$card_pack') <= until && !(needs && !flag(needs)) && !(blocks && flag(blocks)) ? -1 : -2;
   }
   async open(again, chart) {
-    await this.art('CS_HEX'); const { vars, states } = this, info = vars.table2('cardValInfo'), chapter = vars.get('$chapter'); this.reset(); if (this.chart !== chart || this.chapter !== chapter) this.states = {};
+    await this.art(...OPENS[151]); const { vars, states } = this, info = vars.table2('cardValInfo'), chapter = vars.get('$chapter'); this.reset(); if (this.chart !== chart || this.chapter !== chapter) this.states = {};
     Object.assign(this, { shown: true, chart, chapter }); const old = this.states === states ? states : {};
     this.cells = (this.owner.map[chapter] ?? []).map(([card, col, row, until]) => ({ card, until, kind: info[card * 6], x: col * 35 + 73, y: row * 20 + (chart ? 58 : 98), state: old[card] ?? this.state(card, until), alpha: 1, turn: 0, s: 1 }));
     for (const c of this.cells) this.states[c.card] = c.state; this.run(again ? this.back() : this.appear());
@@ -137,7 +146,7 @@ class Story extends Part {
 const BARS = [['$ayanami', 25, 28, 17, 324, 97, 332], ['$shinji', 26, 29, 37, 358, 117, 366], ['$asuka', 27, 29, 57, 392, 137, 400]];
 class Gauges extends Part {
   now() { return BARS.map(([name]) => this.vars.get(name)); }
-  async open(still) { await this.art('CS_GAGE'); this.reset(); Object.assign(this, { shown: true, values: this.now(), dim: this.vars.get('$rootNo') !== 0, x: 0 }); this.run(still ? this.fade(1, 0.1) : this.slideIn()); }
+  async open(still) { await this.art(...OPENS[131]); this.reset(); Object.assign(this, { shown: true, values: this.now(), dim: this.vars.get('$rootNo') !== 0, x: 0 }); this.run(still ? this.fade(1, 0.1) : this.slideIn()); }
   *slideIn() { this.x = -180; for (let v = 16; this.x < 0; v = Math.max(1, v - 0.7)) { this.x = Math.min(0, this.x + v); this.alpha = Math.min(1, this.alpha + 0.1); yield; } this.alpha = 1; }
   change() { if (this.shown) this.run(this.counting()); }
   *counting() { const to = this.now(); if (to.some((v, i) => v !== this.values[i])) this.sound(8); while (to.some((v, i) => v !== this.values[i])) { this.values = this.values.map((v, i) => towards(v, to[i], 1)); yield; } for (let i = 0; i < 20; i++) yield; }
@@ -148,7 +157,7 @@ class Gauges extends Part {
 }
 
 class Result extends Part {
-  async open() { await this.art('RS_BG00', 'RS01', 'RS02'); this.reset(); this.shown = true; this.back = new Reel(this.S.RS_BG00, 0); this.select(0); this.run(this.fade(1, 0.1)); }
+  async open() { await this.art(...OPENS[111]); this.reset(); this.shown = true; this.back = new Reel(this.S.RS_BG00, 0); this.select(0); this.run(this.fade(1, 0.1)); }
   select(i) { if (this.at === i && this.items) return; this.at = i; this.items = [new Reel(this.S.RS01, i ? 1 : 0), new Reel(this.S.RS01, i ? 2 : 3)]; }
   draw(ctx, ticks) { this.back.advance(ticks); this.back.draw(ctx, 0, 0, { alpha: this.alpha }); this.items.forEach((r, i) => { r.advance(ticks); r.draw(ctx, 489, 267 + 80 * i, { alpha: this.alpha }); }); this.put(ctx, 'RS02', 0, 336, 16); }
 }
@@ -158,7 +167,7 @@ class Chart extends Part {
   node(i) { const [chapter, up, down, left, right, x, y] = this.owner.chart[i]; return { chapter, up, down, left, right, x, y }; }
   open_(i) { const { chapter } = this.node(i); return chapter > 0 && !!this.vars.get('@com_flag', this.vars.table2('CHAPTER_DATA')[chapter * 10 + 3]); }
   async open() {
-    await this.art('CHT_BG', 'CHT_01'); const title = await this.name(1); this.reset(); Object.assign(this, { shown: true, at: 1, chosen: 1, title, back: new Reel(this.S.CHT_BG, 0), frame: new Reel(this.S.CHT_01, 0) });
+    await this.art(...OPENS[121]); const title = await this.name(1); this.reset(); Object.assign(this, { shown: true, at: 1, chosen: 1, title, back: new Reel(this.S.CHT_BG, 0), frame: new Reel(this.S.CHT_01, 0) });
     this.marks = this.owner.chart.map((_, i) => i && [2 * i - 1, 2 * i].map(a => new Reel(this.S.CHT_01, a))); this.run(this.fade(1, 0.1));
   }
   // The picture with the name of the chapter at mark `i`.

@@ -49,17 +49,33 @@ export class Vars {
     if (n === RANDOM && scope === 1 && type === 'int') return Math.floor(Math.random() * 0x80000000);
     return this.slot(scope, type).get(n) ?? (type === 'string' ? '' : 0);
   }
-  write(scope, type, n, x) { this.slot(scope, type).set(n, type === 'string' ? String(x) : type === 'flag' ? (x ? 1 : 0) : x | 0); }
+  static kept(type, x) { return type === 'string' ? String(x) : type === 'flag' ? (x ? 1 : 0) : x | 0; } // what a variable of this type holds when given x
+  write(scope, type, n, x) { this.slot(scope, type).set(n, Vars.kept(type, x)); }
   get(name, i = 0) { const d = this.names.get(name); return this.read(d.scope, d.type, d.at + i); }
   set(name, x, i = 0) { const d = this.names.get(name); this.write(d.scope, d.type, d.at + i, x); }
   dump(scope) { return Object.fromEntries(['int', 'flag', 'string'].map(t => [t, [...this.slot(scope, t)].filter(([n, x]) => n >= 0 && x)])); }
   load(scope, data) { for (const t of ['int', 'flag', 'string']) this.v[scope + t] = new Map(data[t]); }
   table2(name) { return this.table.consts.find(c => c.name === name).values; }
+  copy() { return Object.assign(Object.create(Vars.prototype), this, { v: Object.fromEntries(Object.entries(this.v).map(([k, m]) => [k, new Map(m)])) }); }
 }
 
-// `host` supplies text(string) and command(id, args); either may return a promise the script waits for.
+// The string commands, which only change variables. The game and its look ahead (lookahead.js) both run them; answers whether `id` was one.
+export function strings(vars, id, raw, a) {
+  const put = v => vars.write(raw[0].scope, 'string', raw[0].at, v), result = v => vars.write(0, 'int', RESULT, v);
+  switch (id) {
+    case 0x1801: put(a[1]); return true;
+    case 0x1802: result(a[0] === a[1] ? 0 : 1); return true;
+    case 0x1803: result(a[0].length); return true;
+    case 0x1804: put(''); return true;
+    case 0x1805: put(a[0] + a[1]); return true;
+    case 0x1807: { let i = 2; put(String(a[1]).replace(/%(0?)(\d*)([ds])/g, (_, zero, width) => String(a[i++] ?? '').padStart(+width || 0, zero || ' '))); return true; }
+  }
+  return false;
+}
+
+// `host` supplies text(string) and command(id, args); either may return a promise the script waits for. The run ends after `limit` steps.
 export class VM {
-  constructor(script, vars, host) { Object.assign(this, { script, vars, host, pc: 0, stack: [], calls: [], marks: [], steps: 0 }); }
+  constructor(script, vars, host) { Object.assign(this, { script, vars, host, pc: 0, stack: [], calls: [], marks: [], steps: 0, limit: Infinity }); }
   value(x) { return x !== null && typeof x === 'object' ? this.vars.read(x.scope, x.type, x.at) : x; }
   num(x) { const v = this.value(x); return typeof v === 'string' ? parseInt(v, 10) || 0 : v; }
   goto(label) { const at = this.script.labels.get(label); if (at === undefined) throw new Error(`No label ${label}`); this.pc = at; }
@@ -70,7 +86,7 @@ export class VM {
     const str = () => { const s = this.script.str(base + this.pc); this.pc = s.end - base; return s.text; };
     const S = this.stack, pop = () => { if (!S.length) throw new Error(`Empty stack at ${this.pc.toString(16)}`); return S.pop(); };
     const wait = async r => { if (r && typeof r.then === 'function') { quiet = 0; await r; } else if (++quiet > 20000) { quiet = 0; await new Promise(f => setTimeout(f)); } };
-    while (!this.stopped) {
+    while (!this.stopped && this.steps < this.limit) {
       this.at = this.pc; op = bytes[base + this.pc++]; this.steps++;
       if (VAR[op]) { const [scope, type] = VAR[op]; S.push({ scope, type, at: i32() }); continue; }
       if (BINARY[op]) { const b = this.num(pop()), a = this.num(pop()); S.push(BINARY[op]([a, b])); continue; }

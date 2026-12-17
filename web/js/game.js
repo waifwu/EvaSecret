@@ -1,13 +1,15 @@
 // Connects the script to the picture, text, sound and menus.
-import { Script, VM, Vars, RESULT, CHOICE } from './vm.js';
+import { Script, VM, Vars, RESULT, CHOICE, strings } from './vm.js';
 import { Art, Reel } from './art.js';
 import { Stage, TICK } from './stage.js';
 import { Messages } from './messages.js';
-import { Sound, fromPercent } from './sound.js';
+import { Sound, fromPercent, voiceFile } from './sound.js';
 import { Console } from './console.js';
 import { Screens, PAUSE, plate } from './screens.js';
 import { now, after, hold } from './clock.js';
 import { ready } from './front.js';
+import { Prefetcher } from './prefetch.js';
+import { ASKS } from './lookahead.js';
 const $ = id => document.getElementById(id), STORE = 'soe.';
 const AUTO = 0, CHAPTER = 10; // saves the game makes itself: at every map, and at the first map of a chapter
 const SLOTS = Array.from({ length: 20 }, (_, i) => (i % 10 ? i : 20 + i / 10)); // where the player's 20 slots are kept: 0 and 10 were taken, so those two went to 20 and 21
@@ -26,7 +28,13 @@ class Game {
     this.script = new Script(script); this.vars = new Vars(table); this.album = { list: album, unlocks: new Set(album.map(a => a[0])), seen: new Set() }; this.readSystem();
     this.art = new Art({ ...images, PAUSE }, translations.en?.art); this.messages = new Messages($('text')); this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.overlay = new Screens($('pause'), this, places, true); this.speak(this.settings.language);
     this.sound = new Sound(this.settings.levels); const calm = matchMedia('(prefers-reduced-motion: reduce)'); const set = () => { this.stage.calm = calm.matches; }; set(); calm.onchange = set;
+    const clip = path => this.sound.clip(path), wanted = need => !(need.kind === 'voice' && this.fast) && need.name !== this.sound.playing.get('music')?.path; // fast-forward plays no voices, and music already playing goes on
+    this.prefetch = new Prefetcher({ script: this.script, voices }, { picture: name => this.art.load(name), voice: clip, effects: clip, music: clip }, wanted);
+    this.stage.onShow = file => { if (file) this.prefetch.took('picture', Art.key(file)); }; this.sound.onPlay = (kind, path) => this.prefetch.took(kind, path);
   }
+  // ---- Loading ahead. What the script will show and play next loads while the player reads or chooses (prefetch.js).
+  // It looks from the command `vm` stands in, whose arguments are `raw`, or with none from its next step. Where the player decides or has just decided (`asks`) it always looks again, unless fast-forward hurries on.
+  ahead(raw, asks = false, vm = this.vm) { if (vm) this.prefetch.ahead(vm, raw, asks && !this.fast, () => ({ vars: this.vars.copy(), items: [...this.items], preset: new Map(this.stage.preset) })); }
   // ---- Language. The story runs from the Japanese script; data/en.json and data/es.json hold the English and the Spanish for every text, by its place in that script.
   // en.json also lists the pictures and movies with English lettering. Spanish has none of its own and shows those.
   get translation() { return this.translations[this.settings.language]; } // none for Japanese, or when the file is missing
@@ -112,16 +120,16 @@ class Game {
   // ---- Running the script.
   trouble(text) { $('problem').hidden = false; $('problem-text').textContent = text; }
   start(vm) {
-    this.vm = vm; $('problem').hidden = true;
+    this.vm = vm; $('problem').hidden = true; this.ahead(null, true);
     vm.run().catch(e => { if (vm !== this.vm) return; console.error(e); this.trouble(`The story stopped at ${vm.at?.toString(16)}: ${e.message}`); });
   }
-  fresh(label) { const gated = work => (this.gate ? this.gate.then(work) : work()), vm = new VM(this.script, this.vars, { text: s => gated(() => this.text(s)), command: (id, raw) => gated(() => this.command(id, raw)) }); if (label) vm.goto(label); return vm; }
+  fresh(label) { const gated = work => (this.gate ? this.gate.then(work) : work()), vm = new VM(this.script, this.vars, { text: s => gated(() => this.text(s)), command: (id, raw) => gated(() => { this.ahead(raw, false, vm); return this.command(id, raw); }) }); if (label) vm.goto(label); return vm; }
   // Every stop starts a new era. Screens and saves that were still loading pictures then must not appear any more.
   async current(job) { const { era } = this, x = await job; return era === this.era ? x : never(); }
-  halt() { this.hush(); this.unpause(true); if (this.messages.away) this.hideText(false); this.hiding = false; this.era++; if (this.vm) this.vm.stopped = true; for (const w of this.waits) { w.over = true; w.stop?.(); } this.waits.clear(); this.safe = null; this.setFast(false); $('screens').replaceChildren(); this.setSkip(null); this.items = []; }
+  halt() { this.hush(); this.unpause(true); if (this.messages.away) this.hideText(false); this.hiding = false; this.era++; if (this.vm) this.vm.stopped = true; for (const w of this.waits) { w.over = true; w.stop?.(); } this.waits.clear(); this.safe = null; this.setFast(false); $('screens').replaceChildren(); this.setSkip(null); this.items = []; this.prefetch.clear(); }
   toTitle() { this.halt(); this.sound.silence(); this.stage.clear(); this.messages.windows.forEach(w => this.messages.clear(w)); this.messages.turn(false); this.start(this.fresh('TitleStart')); }
   setSkip(at) { this.skipTo = at; }
-  skipScene() { if (this.skipTo === null) return; const at = this.skipTo; this.setSkip(null); this.stage.console.gauges.close(0.025); this.sound.stop('voice'); this.vm.jump(at); for (const w of [...this.waits]) w.done(); }
+  skipScene() { if (this.skipTo === null) return; const at = this.skipTo; this.setSkip(null); this.stage.console.gauges.close(0.025); this.sound.stop('voice'); this.vm.jump(at); this.ahead(null, true); for (const w of [...this.waits]) w.done(); }
 
   // ---- Saves hold the exact moment, so a game continues at the same line.
   canSave() { return !!this.safe && this.vm && !this.vm.stopped; }
@@ -140,7 +148,7 @@ class Game {
     this.items = s.items; this.style = s.style; this.setSkip(s.skipTo); const vm = this.fresh(); vm.pc = s.at; vm.calls = s.calls; vm.stack = [...s.args]; vm.marks = [0]; this.start(vm);
   }
   // Marks a moment that can be saved while `work` waits.
-  async savable(raw, work) { this.safe = { at: this.vm.at, args: raw }; try { return await work(); } finally { this.safe = null; } }
+  async savable(raw, work) { this.safe = { at: this.vm.at, args: raw }; this.ahead(raw, true); try { return await work(); } finally { this.safe = null; } }
 
   // ---- What the script asks for.
   text(text) {
@@ -153,7 +161,8 @@ class Game {
   result(v) { this.vars.write(0, 'int', RESULT, v); }
   choose(v) { this.vars.write(0, 'int', CHOICE, v); }
   async command(id, raw) {
-    const { vm, vars, stage, messages, sound } = this, a = raw.map(x => vm.value(x)), still = () => vm === this.vm && !vm.stopped, put = v => vars.write(raw[0].scope, 'string', raw[0].at, v);
+    const { vm, vars, stage, messages, sound } = this, a = raw.map(x => vm.value(x)), still = () => vm === this.vm && !vm.stopped;
+    if (strings(vars, id, raw, a)) return;
     switch (id) {
       // Text windows
       case 0x1002: messages.clear(); return;
@@ -189,17 +198,10 @@ class Game {
       case 0x1601: sound.effect(a[1].startsWith('!') ? 'ui' : a[0], a[1]); return; // the system's own sounds share a channel with the menus, not with the scene's effects
       case 0x1602: sound.stop(`se${a[0]}`); return;
       case 0x1605: await this.wait(done => { sound.ended(`se${a[0]}`).then(done); }, { click: true }); if (still()) sound.stop(`se${a[0]}`); return;
-      case 0x1620: { const clip = this.voices[parseInt(a[0], 10)]; if (clip && !this.fast) sound.play('voice', 'voice', `VOICE/${clip}.adx`); else sound.stop('voice'); return; }
+      case 0x1620: { const clip = this.voices[parseInt(a[0], 10)]; if (clip && !this.fast) sound.play('voice', 'voice', voiceFile(clip)); else sound.stop('voice'); return; }
       case 0x1621: await this.wait(done => { sound.ended('voice').then(done); }, { click: true }); if (still()) sound.stop('voice'); return;
       case 0x1681: sound.music(a[0]); return;
       case 0x1682: { const [flags = 0, ms = 500] = a, fade = flags & 2 ? ms : 0, playing = sound.playing.has('music'); sound.stop('music', fade); return playing && !(flags & 4) ? this.sleep(fade) : undefined; }
-      // Strings
-      case 0x1801: put(a[1]); return;
-      case 0x1802: this.result(a[0] === a[1] ? 0 : 1); return;
-      case 0x1803: this.result(a[0].length); return;
-      case 0x1804: put(''); return;
-      case 0x1805: put(a[0] + a[1]); return;
-      case 0x1807: { let i = 2; put(String(a[1]).replace(/%(0?)(\d*)([ds])/g, (_, zero, width) => String(a[i++] ?? '').padStart(+width || 0, zero || ' '))); return; }
       // Story choices
       case 0x1186: this.items = []; return;
       case 0x1187: this.items.push({ value: a[0], raw: a[1], text: this.option(a[1]) }); return;
@@ -207,9 +209,9 @@ class Game {
       case 0x119b: this.style ??= 6; { const f = stage.parse(a[0]).index; if (f % 3 === 0) this.style = f; } return;
       case 0x1188: {
         this.setFast(false); const pick = this.items[await this.savable(raw, () => this.screens.choice(this.items, this.style))]; this.items = [];
-        if (pick.jump !== undefined) vm.jump(pick.jump); else this.choose(pick.value); return;
+        if (pick.jump !== undefined) vm.jump(pick.jump); else this.choose(pick.value); this.ahead(null, true, vm); return;
       }
-      case 0xe000: return this.request(raw, ...a);
+      case 0xe000: { await this.request(raw, ...a); if (ASKS.includes(a[0])) this.ahead(null, true, vm); return; } // looks again from the answer
       default: if (!this.unknown.has(id)) { this.unknown.add(id); console.debug(`Ignored command ${id.toString(16)}`, a); }
     }
   }
@@ -220,7 +222,7 @@ class Game {
 
   // Screens drawn by the console program rather than by the script. Requests that only create or destroy one need nothing here.
   async request(raw, n, arg, card) {
-    const { vars, screens } = this, { cards, story, gauges, result, chartScreen } = this.stage.console, parts = this.stage.console; if ([102, 112, 122, 142, 162, 172, 182, 202, 222].includes(n)) this.setFast(false);
+    const { vars, screens } = this, { cards, story, gauges, result, chartScreen } = this.stage.console, parts = this.stage.console; if (ASKS.includes(n)) { this.setFast(false); this.ahead(raw, true); }
     switch (n) {
       // Where to go next
       case 101: return cards.open(!arg);

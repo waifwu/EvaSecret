@@ -4,6 +4,8 @@ import { now } from './clock.js';
 export const WIDTH = 640, HEIGHT = 448, TICK = 1000 / 60;
 const clamp = v => Math.max(0, Math.min(1, v));
 const BARS = 40 * TICK; // how long the cinema bars take to slide in or out
+// "gd\sys\w_slct.spd;C6" is animation or frame 6 of W_SLCT; "<SPD:1>;A0" is whatever was preloaded as number 1, in `preset`.
+export const parse = (file, preset) => { const [name, part] = file.split(';'), slot = /^<SPD:(\d+)>$/i.exec(name); return { file: slot ? preset.get(+slot[1]) : name, index: part ? parseInt(part.slice(1), 10) || 0 : 0 }; };
 
 export class Stage {
   // `windowOn(n)` tells whether message window n is on screen; some layers only show with their window.
@@ -18,13 +20,12 @@ export class Stage {
     this.effects ??= new Map(); this.prompt = null; this.bars = { on: false, start: -Infinity }; this.shaking = null; this.console?.clear();
   }
   layer(n) { let l = this.layers.get(n); if (!l) this.layers.set(n, l = { n, now: null, old: null, x: 0, y: 0, effect: 100, bind: null }); return l; }
-  // "gd\sys\w_slct.spd;C6" is animation or frame 6 of W_SLCT; "<SPD:1>;A0" is whatever was preloaded as number 1.
-  parse(file) { const [name, part] = file.split(';'), slot = /^<SPD:(\d+)>$/i.exec(name); return { file: slot ? this.preset.get(+slot[1]) : name, index: part ? parseInt(part.slice(1), 10) || 0 : 0 }; }
+  parse(file) { return parse(file, this.preset); }
   time(effect) { const e = this.effects.get(effect); return e && e.type ? Math.trunc(e.ms * 0.06) * TICK : 0; }
 
-  // Both return how long the change takes, in ms; 0 means it is already done.
+  // Both return how long the change takes, in ms; 0 means it is already done. `onShow(file)` hears of each picture the script shows.
   async show(n, file, x, y, effect, still = () => true) {
-    const want = this.parse(file), sprite = await this.art.load(want.file); if (!still()) return 0;
+    const want = this.parse(file); this.onShow?.(want.file); const sprite = await this.art.load(want.file); if (!still()) return 0;
     const l = this.layer(n); l.x = x ?? l.x; l.y = y ?? l.y; l.effect = effect ?? l.effect;
     const key = `${sprite.name};${want.index}`; if (l.now?.key === key && l.now.x === l.x && l.now.y === l.y) { if (sprite.anims) l.now.reel = new Reel(sprite, want.index); return 0; } // the same picture again plays its animation from the start
     return this.change(l, { key, file, reel: new Reel(sprite, want.index), x: l.x, y: l.y, sx: 1, sy: 1 });
