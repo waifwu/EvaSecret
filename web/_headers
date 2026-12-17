@@ -1,0 +1,42 @@
+# How long a browser keeps each file before asking Cloudflare Pages again (README.md, "Putting it on Cloudflare"). Pages reads this file and
+# does not serve it. Every rule that matches a file applies, in this order, and two Cache-Control values would be joined into one garbled
+# header, so each narrower rule first takes off what the broader one set ("! Cache-Control") and then sets its own.
+# Nothing here matches the page, the styles, the code (js/), the data (data/) or the fonts: those must change together, and a module kept
+# from an older version beside a newer one can stop the game from loading, so Pages' own default has the browser check them each visit.
+
+# The disc's own pictures, sound and movies never change: a month.
+/assets/images/*
+  Cache-Control: public, max-age=2592000
+
+/assets/sound/*
+  Cache-Control: public, max-age=2592000
+
+/assets/movie/*
+  Cache-Control: public, max-age=2592000
+
+# Pictures and movies redrawn with a translation's lettering are redrawn when its words change: a day.
+/assets/images/:lang/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+/assets/movie/:lang/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+# The pause menu's plates and the main page's buttons, drawn for this player in every language, go with the code: the plates are numbered by
+# their place in the menu (screens.js), so a new entry renumbers them. Checked each visit, like the code.
+/assets/images/PAUSE_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/images/FRONT_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/images/:lang/PAUSE_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/images/:lang/FRONT_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
