@@ -1,6 +1,6 @@
 # Developer guide
 
-[Back to the README](../README.md) · [Assets](#assets) · [Translations](#translations) · [Tests](#tests) · [Cloudflare Pages](#cloudflare-pages)
+[Back to the README](../README.md) · [Assets](#assets) · [Translations](#translations) · [Tests](#tests) · [Cloudflare Pages](#cloudflare-pages) · [Apps](#apps)
 
 Run commands from the repository root. The player is a static site with no build step. Preparing the game data and translations requires additional local files.
 
@@ -15,7 +15,7 @@ The browser runs the original compiled script, `web/data/SOE.G2`. The menus, map
 | Dialogue, choices and history | [messages.js](../web/js/messages.js), [story-text.js](../web/js/story-text.js) |
 | Map, gauges, chapter results and menus | [console.js](../web/js/console.js), [screens.js](../web/js/screens.js) |
 | Audio playback and ADX decoding | [sound.js](../web/js/sound.js), [adx.js](../web/js/adx.js) |
-| Main menu and phone layout | [index.html](../web/index.html), [front.css](../web/front.css), [front.js](../web/js/front.js), [phone.js](../web/js/phone.js) |
+| Main menu, phone layout and touch gestures | [index.html](../web/index.html), [front.css](../web/front.css), [front.js](../web/js/front.js), [phone.js](../web/js/phone.js) |
 
 The pause menu stops the story clock, voices, effects and video while the music continues. The load screen includes an autosave and a chapter checkpoint. Saves also record progress in the scenario chart and picture album.
 
@@ -134,3 +134,32 @@ npx wrangler pages deploy web --project-name evasecret
 - **Missing files.** Keep [404.html](../web/404.html) so missing assets return HTTP 404 instead of the home page.
 - **Upload limits.** The site has about 10,000 files. The largest movie is 23.1 MiB, close to the [25 MiB file limit](https://developers.cloudflare.com/pages/platform/limits/).
 - **Caching.** [\_headers](../web/_headers) caches original images, audio and movies for 30 days and translated artwork and movies for one day. Menu buttons, scripts, data and fonts revalidate on each visit. Keep the zone’s Browser Cache TTL set to **Respect Existing Headers**.
+
+## Apps
+
+[desktop/](../desktop/) packs the site into a Windows installer and a Mac app with Electron. [android/](../android/) packs it into an Android app. Each app holds every file under `web/` except the tests, the tools, `serve.mjs`, `_headers` and `404.html`, so build from a complete local workspace. The apps add `SecretOfEvangelionApp/<version>` to the user agent. The page then skips the main menu and starts the game with sound.
+
+- **Saves.** The desktop apps serve the page at `soe://app/` and the Android app at `https://appassets.androidplatform.net/`. Saves are stored per address, so never change either.
+- **Version.** `version` in [desktop/package.json](../desktop/package.json) sets it for all three apps.
+- **Android Back.** The app sends the page an `appback` event, which works like Esc. Before the game starts, Back leaves the app.
+
+```sh
+cd desktop && npm ci
+npm run build:win     # desktop/release/SecretOfEvangelion-Setup.exe, its .blockmap and latest.yml
+npm run build:mac     # desktop/release/SecretOfEvangelion.dmg
+cd ../android && ./gradlew assembleRelease   # android/app/build/outputs/apk/release/SecretOfEvangelion.apk
+```
+
+`npm run icon` cuts the icons from `FC03.webp`. Both Mac and Windows builds run it first. Run it yourself before the first Android build.
+
+**Releasing.** Raise the version, build all three, then create a GitHub release tagged `v<version>` with these five files: `SecretOfEvangelion-Setup.exe`, `SecretOfEvangelion-Setup.exe.blockmap`, `latest.yml`, `SecretOfEvangelion.dmg` and `SecretOfEvangelion.apk`. The Downloads page links to these names under `releases/latest/download/`, so the names stay the same in every release.
+
+**Updates.** Each app asks GitHub for the newest release.
+
+- Windows downloads it in the background and installs it when the game closes (electron-updater, `latest.yml`). It checks 5 seconds after starting and every 6 hours.
+- The Mac app is not signed by Apple, so it cannot replace itself. It shows a notice, and **Help** downloads the new disk image.
+- Android checks at most once a day and offers the download. The player installs it.
+
+**Signing.** An Android release needs a key named in `android/keystore.properties`, which git ignores. Pass `-Pkeys=<path>` to use another project's file instead. Without a key the release build is unsigned and will not install. A debug build (`./gradlew assembleDebug`) installs, but a release cannot be installed over it until the debug app is removed, which deletes its saves.
+
+**Trying a desktop app from its folder.** `npm start` in `desktop/` serves `web/` directly. `SOE_UPDATE_FEED=<url>` points the update check at a test feed. `SOE_DRIVE=<script>` runs a script that drives the window, and `SOE_UNSEEN=1` keeps the window off the screen. Add `--user-data-dir=<folder>` to keep test saves out of the installed app's.

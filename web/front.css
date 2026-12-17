@@ -15,6 +15,7 @@
 #home nav { position: relative; display: grid; grid-template-columns: auto auto; gap: calc(4 * var(--u)); }
 #intro-note { position: relative; margin: 0; max-width: calc(400 * var(--u)); color: var(--ink); font-size: max(14px, 10.5 * var(--u)); line-height: 1.4; text-align: center; text-wrap: balance; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
 #intro-note .touch { display: none; }
+.in-app #intro { visibility: hidden; } /* in the apps the game starts by itself (index.html) */
 /* The page's words are there in each language, and show in the one chosen on it: #intro's, set by index.html and js/front.js. */
 #intro:lang(en) :is(#intro-note, .body) > [lang]:not(:lang(en)), #intro:lang(es) :is(#intro-note, .body) > [lang]:not(:lang(es)), #intro:lang(ja) :is(#intro-note, .body) > [lang]:not(:lang(ja)) { display: none; }
 #intro :lang(ja) { line-break: strict; } /* no Japanese line starts with ー or a small kana */
@@ -51,8 +52,8 @@
 .body dl div { display: grid; grid-template-columns: 11em 1fr; column-gap: 0.5em; } /* the gap keeps a long Spanish action off its keys */
 .body dt { color: var(--ink); }
 .body dd { margin: 0; }
-.body p a { color: var(--ink); }
-.body p a.lit { color: #1fdba6; }
+.body :is(p, dd) a { color: var(--ink); }
+.body :is(p, dd) a.lit { color: #1fdba6; }
 .back { width: max(88px, 96 * var(--u)); height: max(44px, 48 * var(--u)); }
 
 /* Each game is one link. The lit one stands between two bars, like the lit buttons. */

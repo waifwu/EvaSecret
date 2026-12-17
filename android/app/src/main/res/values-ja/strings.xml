@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">シークレット・オブ・エヴァンゲリオン</string>
+    <string name="update_title">バージョン %1$s が公開されました</string>
+    <string name="update_text">現在のバージョンは %1$s です。新しいバージョンをダウンロードしてファイルを開くと、このアプリに上書きインストールされます。セーブデータはそのまま残ります。</string>
+    <string name="update_get">ダウンロード</string>
+    <string name="update_later">あとで</string>
+</resources>

@@ -24,6 +24,8 @@ button:disabled { cursor: default; }
 /* The stage is 640 by 448 game pixels; --u is the size of one of them. */
 #stage { grid-area: 1 / 1; width: min(100cqw, 100cqh * 640 / 448); aspect-ratio: 640 / 448; }
 #stage { container-type: inline-size; position: relative; overflow: hidden; user-select: none; }
+#stage { touch-action: pan-x pan-y; -webkit-touch-callout: none; } /* a held finger or two fast-forward or go back (js/phone.js): neither zooms the page nor brings up the phone's menu */
+@media (pointer: coarse) { #text .message { -webkit-user-select: none; user-select: none; } } /* a held finger fast-forwards there, and selects nothing; the earlier lines stay selectable */
 #stage > * { --u: calc(100cqw / 640); --rim: drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000); } /* --rim: the soft black edge of the game's letters. A filter, so letters still hidden have none */
 .at { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
 #picture, #next, #screens, #pause, .screen { position: absolute; inset: 0; width: 100%; height: 100%; }

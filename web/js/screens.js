@@ -203,6 +203,7 @@ export class Screens {
       node.onclick = e => { if (menu && !menu.contains(e.target) && !system.contains(e.target)) toggle(false); };
       this.handlers[0].move = dir => { const by = { up: -1, down: 1 }[dir]; if (!by) return; if (!menu) return turn(part.at + by); const b = [...menu.children], to = b.indexOf(document.activeElement) + by; b[to]?.focus(); };
       this.handlers[0].back = () => toggle(!menu);
+      this.handlers[0].drag = { axis: 'y', step: 51, within: t => !menu && buttons.includes(t.closest('button')), go: by => { const to = part.at + by; if (to < 0 || to >= n) return false; turn(to); return true; } }; // a finger, as the wheel
     }).then(answer => { if (answer?.card) part.item = 0; return answer; });
   }
 
@@ -250,6 +251,7 @@ export class Screens {
         }
         if (open?.reel) { open.alpha = clamp(open.alpha + open.by * (this.calm ? 20 : t), 0, 1); open.reel.advance(t); open.reel.draw(x, 0, 0, { alpha: open.alpha }); if (open.by < 0 && !open.alpha) open.end(); }
       }), table, before, quit, after); name(); sides(); focus(); this.handlers[0].move = move; this.handlers[0].back = leave;
+      this.handlers[0].drag = { axis: 'x', step: 60, once: true, within: t => !open && node.contains(t), go: by => { turn(by); return true; } }; // a page a swipe, as Page Up and Page Down
     }, { fade: [frames(10), frames(20)] });
   }
 
@@ -296,6 +298,7 @@ export class Screens {
       }), ...zones, quit, subject, comment); lay(); zones[at].focus({ preventScroll: true });
       node.onwheel = e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) > 12) slide(Math.sign(d)); };
       this.handlers[0].move = dir => { if (dir === 'left' || dir === 'right') { if (!cancel) slide(dir === 'left' ? -1 : 1); } else if (cancel) { this.click(1); zones[at].focus({ preventScroll: true }); } else if (!goal) quit.focus(); }; this.handlers[0].back = () => leave(3);
+      this.handlers[0].drag = { axis: 'x', step: 70, within: t => zones.includes(t.closest('button')), go: by => { slide(by); return true; } }; // a finger, as the wheel; it goes round
     }, { fade: [frames(10), frames(10)] });
   }
 

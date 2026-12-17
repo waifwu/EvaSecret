@@ -8,7 +8,7 @@ import { Console } from './console.js';
 import { Screens, PAUSE, plate } from './screens.js';
 import { now, after, hold } from './clock.js';
 import { ready } from './front.js';
-import { phone, landscape, onSwipeDown } from './phone.js';
+import { phone, landscape, gestures } from './phone.js';
 import { Prefetcher } from './prefetch.js';
 import { ASKS } from './lookahead.js';
 import { setIcon } from './icon.js';
@@ -23,6 +23,10 @@ const OWN = { start: 'Start of chapter', autosave: 'Autosave', full: 'This brows
 const WORDS = { en: { chapter: 'Chapter', prologue: 'Prologue', end: 'Finished', ...OWN }, es: { chapter: 'Capítulo', prologue: 'Prólogo', end: 'Terminado', start: 'Inicio del capítulo', autosave: 'Autoguardado', full: 'Este navegador ya no tiene espacio para guardar partidas.', quiet: 'Todavía no se ha dicho nada en esta escena.' }, ja: { chapter: 'Chapter', prologue: 'Prologue', end: '終了', ...OWN } }; // in the title of a save, and on the player's screens
 const UNDER = ['next', 'text', 'screens', 'corner']; // what the pause menu covers
 // Chrome hands Escape to the page in full screen when asked, so that it opens the menu; holding it down still leaves full screen.
+let keepFull = false; // the player wants full screen: a phone that has left it by itself (the back gesture, another app) takes it back at the next touch
+// In the game's own apps (desktop/, android/), which say so in the browser's name: they open on the game itself, with its sound, as the
+// other two games' apps do. The Android app holds the whole screen, in landscape, itself.
+const inApp = /\bSecretOfEvangelionApp\//.test(navigator.userAgent);
 const fullScreen = async () => {
   try {
     if (document.fullscreenElement) { await document.exitFullscreen(); return; }
@@ -119,7 +123,7 @@ class Game {
       { name: 'TEXT LOG', stay: () => overlay.history() }, { name: 'HIDE TEXT', off: !this.messages.shown, go: () => this.hideText(true) },
       { name: 'SAVE', off: !moment, stay: () => overlay.row(true, moment) }, { name: 'LOAD', stay: () => overlay.row(false) }, { name: 'OPTION', stay: () => overlay.settings() },
       ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.settings.languageChosen = true; this.remember(); } }] : []),
-      ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
+      ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { keepFull = !document.fullscreenElement; fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
       { name: 'OPENING MOVIE', stay: () => overlay.film(this.video('EVA_OP'), 'Opening movie') },
       { name: 'BACK TO TITLE', ask: 'title', stay: () => this.toTitle() },
     ];
@@ -307,16 +311,46 @@ try {
   const languages = TONGUES.map(([t]) => t).filter(t => t === 'ja' || { en, es }[t]), wished = $('intro').lang; // the main page's: the one chosen last, or the browser's (index.html)
   ready(languages, languages.includes(wished) ? wished : languages[0], language => write('settings', { ...read('settings', {}), language, languageChosen: true }));
   begin.onclick = () => {
-    if (phone) fullScreen(); // first, while the browser still counts this as the tap; not waited for, as some browsers never answer
+    if (phone && !inApp) { keepFull = true; fullScreen(); } // first, while the browser still counts this as the tap; not waited for, as some browsers never answer
     write('settings', { ...read('settings', {}), language: $('intro').lang }); // the story starts in the main page's language, even one only guessed, which stays a guess (index.html)
     $('intro').remove(); $('stage').inert = false; const game = window.game = new Game({ script, table, images, voices, map, places, album, chart, translations: { en, es } }); const fromKeys = new Set(); $('next').focus({ preventScroll: true });
     $('next').onclick = () => { if (game.fast) game.setFast(false); game.next(); };
     $('text').onclick = () => { if (getSelection().isCollapsed) $('next').click(); }; $('movie').onclick = () => game.next();
     $('problem-title').onclick = () => game.toTitle(); document.onfullscreenchange = () => game.overlay.again?.();
     // The corner. A press there leaves the keyboard with the story.
-    onSwipeDown($('stage'), () => { if (!game.paused) game.pauseMenu(); }); // on a touch screen, as P does with keys
     $('corner').onmousedown = e => e.preventDefault(); $('menu').onclick = () => game.pauseMenu(); $('mode').onclick = () => { if (game.fast) game.setFast(false); else game.setAuto(false); };
-    const plain = e => !e.ctrlKey && !e.metaKey && !e.altKey, reading = e => game.stage.prompt && !game.paused && !document.querySelector('.screen, dialog[open]') && plain(e);
+    const plain = e => !e.ctrlKey && !e.metaKey && !e.altKey, reading = (e = {}) => game.stage.prompt && !game.paused && !document.querySelector('.screen, dialog[open]') && plain(e);
+    // The touch screen's gestures (phone.js), each doing what its key or wheel does: a swipe down is P, a swipe up the wheel turned up. A
+    // finger held still is Ctrl held in the story, fast-forward until it lifts, and Escape where that goes back: out of a screen, the pause
+    // menu or the earlier lines (but not on the lines, where it may be selecting them). Two fingers held are Ctrl held too. A list moves
+    // with the finger as its wheel turns it (screens.js, drag).
+    let fingers = false; const stage = $('stage'), stop = () => { if (fingers) { fingers = false; game.setFast(false); } };
+    const escape = () => (document.querySelector('dialog[open]') ?? document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    // Back on an Android phone, which the app (android/) passes on as this event: Escape, as the keyboard's. Before the game is up the event is
+    // left untaken, and the app steps aside as Back does.
+    document.addEventListener('appback', e => { e.preventDefault(); escape(); });
+    // The Android app gone from the screen (another app, the phone locked): the pause menu comes up, which stills the story, and the music and
+    // the menus' sounds are silent until it is back, as an app's are. Over the earlier lines, where no pause menu comes, the story's sounds are
+    // stilled here too. An album film that is up keeps the music silent itself (screens.js).
+    let stilled = [];
+    if (inApp && /Android/.test(navigator.userAgent)) document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { const log = document.querySelector('dialog[open]'); if (!game.paused && !log) game.pauseMenu(); stilled = log && !game.paused ? ['steady', 'scene'] : ['steady']; for (const part of stilled) game.sound.hold(true, part); return; }
+      for (const part of stilled) if (part !== 'steady' || !document.querySelector('#stage .film')) game.sound.hold(false, part); stilled = [];
+    });
+    gestures(stage, {
+      unit: () => stage.clientWidth / 640,
+      drag: target => { const s = [game.overlay, game.screens].find(s => s.root.contains(target)), list = s && !s.covered && s.handlers?.at(-1)?.drag; return list?.within(target) ? list : null; },
+      swipe: way => { if (way === 'down' && !game.paused) { game.pauseMenu(); return true; } if (way === 'up' && reading()) { game.screens.history(); return true; } return false; },
+      hold: target => {
+        if (!document.querySelector('dialog[open]') && !game.paused && !game.screens.back) { if (game.screens.root.firstChild) return false; fingers = true; game.setFast(true); return stop; } // the story
+        if (target.closest('.history .lines')) return false;
+        escape(); return true;
+      },
+      menu: target => target.closest('.history .lines'),
+      two: on => { if (!on) stop(); else if (!game.paused && !document.querySelector('dialog[open]')) { fingers = true; game.setFast(true); } },
+    });
+    stage.addEventListener('touchend', () => { if (keepFull && !document.fullscreenElement && document.fullscreenEnabled) fullScreen(); }, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
     $('stage').addEventListener('wheel', e => { if (e.deltaY < -20 && reading(e)) game.screens.history(); }, { passive: true });
     addEventListener('keydown', e => {
       if ((e.key === 'p' || e.key === 'P') && plain(e) && !e.repeat) { if (game.paused) game.overlay.leave?.(); else game.pauseMenu(); return; }
@@ -327,7 +361,8 @@ try {
       if (e.key === 'Control' && !e.repeat && !document.querySelector('dialog[open]')) { fromKeys.add('Control'); game.setFast(true); } else if (fromKeys.size && e.key !== 'Control') { fromKeys.clear(); game.setFast(false); }
       if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === document.body) { e.preventDefault(); $('next').click(); }
     });
-    addEventListener('keyup', e => { if (e.key === 'Control' && fromKeys.delete('Control')) game.setFast(false); }); addEventListener('blur', () => { if (fromKeys.delete('Control')) game.setFast(false); });
+    addEventListener('keyup', e => { if (e.key === 'Control' && fromKeys.delete('Control')) game.setFast(false); }); addEventListener('blur', () => { if (fromKeys.delete('Control')) game.setFast(false); stop(); });
     game.start(game.fresh('START'));
   };
-} catch (e) { begin.hidden = $('tongue').hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see README.md in the repository root if files are missing.`; }
+  if (inApp) begin.click(); // the apps open on the game itself
+} catch (e) { document.documentElement.classList.remove('in-app'); begin.hidden = $('tongue').hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see README.md in the repository root if files are missing.`; }

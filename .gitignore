@@ -9,3 +9,20 @@ decompiled/
 
 # Wrangler's local cache, with the Cloudflare account it signed in to (wrangler.toml)
 .wrangler/
+
+# The apps' packing (desktop/, android/): their tools, and what they build, which holds the game's files
+desktop/node_modules/
+desktop/release/
+desktop/build/
+desktop/dev-app-update.yml
+android/.gradle/
+android/build/
+android/app/build/
+# where the Android SDK is on this computer
+android/local.properties
+# the key that signs Android releases, and its passwords: never in the source
+android/keystore.properties
+*.keystore
+*.jks
+# the Android icon, cut from the game's own picture (desktop/scripts/make-icon.mjs)
+android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png

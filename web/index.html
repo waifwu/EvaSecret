@@ -10,6 +10,9 @@
 <link rel="preload" href="fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="front.css">
+<!-- In the game's own apps (desktop/, android/), which add SecretOfEvangelionApp/<version> to the browser's name, the page opens on the game
+     itself, as the other two games' apps do: the main page is never shown (front.css, .in-app), and js/game.js presses Play. -->
+<script>if (/\bSecretOfEvangelionApp\//.test(navigator.userAgent)) document.documentElement.classList.add('in-app');</script>
 <script type="module" src="js/game.js"></script>
 <!-- The scripts game.js imports, however deep, named here so that the browser asks for them all at once as it reads the page, and not
      a round of imports at a time. The data and the Japanese font game.js then loads are left out: they are 3.5 MB to the main page's
@@ -59,9 +62,9 @@
       </nav>
       <button id="tongue" class="plate" type="button" disabled aria-label="Language: English" data-say="tongue"><img class="normal" src="assets/images/FRONT_ENGLISH.webp" data-es="assets/images/es/FRONT_SPANISH.webp" data-ja="assets/images/ja/FRONT_JAPANESE.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ENGLISH_LIT.webp" data-es="assets/images/es/FRONT_SPANISH_LIT.webp" data-ja="assets/images/ja/FRONT_JAPANESE_LIT.webp" width="208" height="72" alt=""></button>
       <p id="intro-note" role="status">
-        <span lang="en"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Swipe down or tap the top right corner for the pause menu, where you save.</span></span>
-        <span lang="es"><span class="keys">Haz clic o presiona Enter para pasar a la siguiente línea. Esc abre el menú de pausa, donde puedes guardar. Mantén presionado Ctrl para avanzar rápido.</span><span class="touch">Toca para pasar a la siguiente línea. Desliza hacia abajo o toca la esquina superior derecha para abrir el menú de pausa, donde puedes guardar.</span></span>
-        <span lang="ja"><span class="keys">クリックかEnterキーで次のメッセージへ。Escキーでポーズメニューが開き、セーブできます。Ctrlキーを押している間は早送りします。</span><span class="touch">タップで次のメッセージへ。下にスワイプするか、画面右上をタップするとポーズメニューが開き、セーブできます。</span></span>
+        <span lang="en"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Swipe down or tap the top right corner for the pause menu, where you save. Touch and hold to fast-forward.</span></span>
+        <span lang="es"><span class="keys">Haz clic o presiona Enter para pasar a la siguiente línea. Esc abre el menú de pausa, donde puedes guardar. Mantén presionado Ctrl para avanzar rápido.</span><span class="touch">Toca para pasar a la siguiente línea. Desliza hacia abajo o toca la esquina superior derecha para abrir el menú de pausa, donde puedes guardar. Mantén presionado el dedo para avanzar rápido.</span></span>
+        <span lang="ja"><span class="keys">クリックかEnterキーで次のメッセージへ。Escキーでポーズメニューが開き、セーブできます。Ctrlキーを押している間は早送りします。</span><span class="touch">タップで次のメッセージへ。下にスワイプするか、画面右上をタップするとポーズメニューが開き、セーブできます。長押しすると早送りします。</span></span>
       </p>
     </div>
 
@@ -84,10 +87,11 @@
           <dl>
             <div><dt>Next line</dt><dd>Click, tap, Enter or Space</dd></div>
             <div><dt>Pause menu</dt><dd>Esc or P, the top right corner, or a swipe down</dd></div>
-            <div><dt>Menus and the map</dt><dd>Arrow keys and Enter, or the mouse</dd></div>
-            <div><dt>Earlier lines</dt><dd>Page Up, the up arrow or wheel up</dd></div>
+            <div><dt>Menus and the map</dt><dd>Arrow keys and Enter, the mouse, or a tap; drag a list to move it</dd></div>
+            <div><dt>Back</dt><dd>Esc, or touch and hold in a menu</dd></div>
+            <div><dt>Earlier lines</dt><dd>Page Up, the up arrow, wheel up or a swipe up</dd></div>
             <div><dt>Hide the text</dt><dd>H</dd></div>
-            <div><dt>Fast-forward</dt><dd>Hold Ctrl</dd></div>
+            <div><dt>Fast-forward</dt><dd>Hold Ctrl, or touch and hold the story</dd></div>
           </dl>
           <h3>Saves</h3>
           <p>Saves and settings stay in this browser, under this address. Clearing its site data deletes them.</p>
@@ -109,10 +113,11 @@
           <dl>
             <div><dt>Siguiente línea</dt><dd>Clic, toque, Enter o Espacio</dd></div>
             <div><dt>Menú de pausa</dt><dd>Esc o P, la esquina superior derecha o deslizar hacia abajo</dd></div>
-            <div><dt>Menús y mapa</dt><dd>Flechas y Enter, o el mouse</dd></div>
-            <div><dt>Líneas anteriores</dt><dd>Re Pág, flecha arriba o rueda hacia arriba</dd></div>
+            <div><dt>Menús y mapa</dt><dd>Flechas y Enter, el mouse o un toque; arrastra una lista para moverla</dd></div>
+            <div><dt>Volver</dt><dd>Esc, o mantener presionado el dedo en un menú</dd></div>
+            <div><dt>Líneas anteriores</dt><dd>Re Pág, flecha arriba, rueda hacia arriba o deslizar hacia arriba</dd></div>
             <div><dt>Ocultar el texto</dt><dd>H</dd></div>
-            <div><dt>Avance rápido</dt><dd>Mantener presionado Ctrl</dd></div>
+            <div><dt>Avance rápido</dt><dd>Mantener presionado Ctrl, o el dedo sobre la historia</dd></div>
           </dl>
           <h3>Partidas guardadas</h3>
           <p>Las partidas y la configuración se guardan en este navegador, asociadas a esta dirección web. Si borras los datos del sitio, se pierden.</p>
@@ -134,10 +139,11 @@
           <dl>
             <div><dt>メッセージ送り</dt><dd>クリック、タップ、Enterキー、Spaceキー</dd></div>
             <div><dt>ポーズメニュー</dt><dd>EscかPキー、画面右上、または下にスワイプ</dd></div>
-            <div><dt>メニューとマップ</dt><dd>矢印キーとEnterキー、またはマウス</dd></div>
-            <div><dt>バックログ</dt><dd>Page Upキー、↑キー、ホイールを上に回す</dd></div>
+            <div><dt>メニューとマップ</dt><dd>矢印キーとEnterキー、マウス、またはタップ。リストはドラッグで動かせます</dd></div>
+            <div><dt>戻る</dt><dd>Escキー、またはメニューで長押し</dd></div>
+            <div><dt>バックログ</dt><dd>Page Upキー、↑キー、ホイールを上に回す、または上にスワイプ</dd></div>
             <div><dt>ウィンドウを消す</dt><dd>Hキー</dd></div>
-            <div><dt>早送り</dt><dd>Ctrlキーを押したまま</dd></div>
+            <div><dt>早送り</dt><dd>Ctrlキーを押したまま、またはストーリー中に長押し</dd></div>
           </dl>
           <h3>セーブデータ</h3>
           <p>セーブデータと設定は、このアドレスのサイトデータとして、このブラウザに保存されます。サイトデータを消去すると、どちらも消えます。</p>
@@ -150,17 +156,33 @@
     <section id="downloads" class="page" aria-labelledby="downloads-title" hidden>
       <h2 id="downloads-title"><img src="assets/images/FRONT_DOWNLOADS_TITLE.webp" data-es="assets/images/es/FRONT_DOWNLOADS_TITLE.webp" data-ja="assets/images/FRONT_DOWNLOADS_TITLE.webp" width="198" height="56" alt="Downloads" data-say="downloads"></h2>
       <div class="box"><div class="body">
+        <!-- Each is a file of the newest release, under a name that is the same in every release (docs/maintenance.md, Apps). -->
         <div lang="en">
-          <p>This game has no app to download. It plays here, in the browser.</p>
-          <p>Both <a href="#games">other games</a> have apps, on their own pages.</p>
+          <p>The apps hold the whole game and play without a connection. They open on the game itself and tell you when a new version is out. The Windows app installs it by itself.</p>
+          <p>Saves stay where they were made: those in this browser do not go into an app.</p>
+          <dl>
+            <div><dt>Windows</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion-Setup.exe">SecretOfEvangelion-Setup.exe</a><br>Windows 10 or later, about 840 MB. The installer is not signed: at the “unknown publisher” notice, choose More info, then Run anyway.</dd></div>
+            <div><dt>Mac</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.dmg">SecretOfEvangelion.dmg</a><br>Apple silicon, macOS 13 or later, about 860 MB. The app is not signed by Apple: try to open it, close the notice, then choose Open Anyway under System Settings › Privacy &amp; Security.</dd></div>
+            <div><dt>Android</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.apk">SecretOfEvangelion.apk</a><br>Android 8 or later, about 780 MB. Open the downloaded file to install it.</dd></div>
+          </dl>
         </div>
         <div lang="es">
-          <p>Este juego no tiene una aplicación para descargar: se juega aquí, en el navegador.</p>
-          <p>Los <a href="#games">otros dos juegos</a> sí tienen aplicaciones, en sus propias páginas.</p>
+          <p>Las aplicaciones traen el juego completo y funcionan sin conexión. Abren directamente el juego y te avisan cuando sale una versión nueva. La de Windows la instala sola.</p>
+          <p>Las partidas se quedan donde se guardaron: las de este navegador no pasan a una aplicación.</p>
+          <dl>
+            <div><dt>Windows</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion-Setup.exe">SecretOfEvangelion-Setup.exe</a><br>Windows 10 o posterior, unos 840 MB. El instalador no está firmado: en el aviso de “editor desconocido”, elige Más información y luego Ejecutar de todas formas.</dd></div>
+            <div><dt>Mac</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.dmg">SecretOfEvangelion.dmg</a><br>Apple silicon, macOS 13 o posterior, unos 860 MB. La aplicación no está firmada por Apple: intenta abrirla, cierra el aviso y luego elige Abrir de todas formas en Configuración del Sistema › Privacidad y seguridad.</dd></div>
+            <div><dt>Android</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.apk">SecretOfEvangelion.apk</a><br>Android 8 o posterior, unos 780 MB. Abre el archivo descargado para instalarla.</dd></div>
+          </dl>
         </div>
         <div lang="ja">
-          <p>このゲームには、ダウンロードするアプリはありません。このページから、ブラウザでそのまま遊べます。</p>
-          <p><a href="#games">他の2作</a>のアプリは、それぞれのページにあります。</p>
+          <p>アプリにはゲームのすべてが入っていて、インターネットにつながっていなくても遊べます。起動するとすぐにゲームが始まり、新しいバージョンが出るとお知らせします。Windows版は自動で更新されます。</p>
+          <p>セーブデータは保存した場所に残ります。このブラウザのセーブデータは、アプリには引き継がれません。</p>
+          <dl>
+            <div><dt>Windows</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion-Setup.exe">SecretOfEvangelion-Setup.exe</a><br>Windows 10以降、約840 MB。インストーラーには署名がありません。「不明な発行元」の画面では「詳細情報」を選び、「実行」を押してください。</dd></div>
+            <div><dt>Mac</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.dmg">SecretOfEvangelion.dmg</a><br>Appleシリコン、macOS 13以降、約860 MB。Appleの署名がないアプリです。一度開こうとして表示を閉じ、「システム設定」›「プライバシーとセキュリティ」で「このまま開く」を選んでください。</dd></div>
+            <div><dt>Android</dt><dd><a href="https://github.com/waifwu/EvaSecret/releases/latest/download/SecretOfEvangelion.apk">SecretOfEvangelion.apk</a><br>Android 8以降、約780 MB。ダウンロードしたファイルを開くとインストールできます。</dd></div>
+          </dl>
         </div>
       </div></div>
       <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
