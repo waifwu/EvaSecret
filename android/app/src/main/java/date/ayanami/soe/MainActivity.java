@@ -119,15 +119,17 @@ public class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        // The window is the whole screen, the camera's notch included: the page is kept out of the notch, and
-        // what is beside it stays black.
+        // The window is the whole screen, the camera's cutout included. The page is kept out of the cutout by the same
+        // width on both sides, and on top and bottom, so that the game stays in the middle of the screen and the cutout
+        // in the black beside it. Kept out on its side alone, the game sat off the middle, away from the camera. The page
+        // is not told of the cutout: it would keep out of it a second time (web/style.css, body), off the middle again.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                DisplayCutout cut = insets.getDisplayCutout();
-                if (cut == null) v.setPadding(0, 0, 0, 0);
-                else v.setPadding(cut.getSafeInsetLeft(), cut.getSafeInsetTop(), cut.getSafeInsetRight(), cut.getSafeInsetBottom());
-            }
-            return insets;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return insets;
+            DisplayCutout cut = insets.getDisplayCutout();
+            int sides = cut == null ? 0 : Math.max(cut.getSafeInsetLeft(), cut.getSafeInsetRight());
+            int ends = cut == null ? 0 : Math.max(cut.getSafeInsetTop(), cut.getSafeInsetBottom());
+            v.setPadding(sides, ends, sides, ends);
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? WindowInsets.CONSUMED : insets.consumeDisplayCutout().consumeSystemWindowInsets();
         });
         setContentView(root);
         wholeScreen();
