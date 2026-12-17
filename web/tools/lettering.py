@@ -11,6 +11,7 @@ FACES={ # chosen by laying them over the Latin letters in the game's art
  'round':('/System/Library/Fonts/ヒラギノ角ゴシック W5.ttc',0,0), # "BAR" on the place plates
  'gothic':('/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc',0,0),
  'narrow':('/System/Library/Fonts/HelveticaNeue.ttc',4,0),      # "SYSTEM MENU"
+ 'title':(SUP+'Arial Bold.ttf',0,0),                           # "NEW GAME" and "EXTRA MODE"
 }
 _fonts={}
 def face(name,cap):

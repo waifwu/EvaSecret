@@ -3,7 +3,7 @@
 import glob,json,os,re,sys
 import numpy as np
 from scipy import ndimage as nd
-from lettering import SS,over,letter,fit,mask,small,grow,ramp,load,save
+from lettering import SS,over,letter,fit,mask,measure,small,grow,ramp,load,save
 SRC,WEB=sys.argv[1:3]; ONLY=set(sys.argv[3:]); OUT=WEB+'/assets/images/en/'; os.makedirs(OUT,exist_ok=True)
 T=json.load(open(SRC+'/translation/art.json',encoding='utf-8')); INDEX=json.load(open(WEB+'/data/images.json')); report=[]
 art=lambda n,f=0: load(f'{SRC}/images/{INDEX[n]["f"][f][0]}')
@@ -84,18 +84,37 @@ def result():
         stamp(a,big,(93,110,125) if f in (1,3) else (24,218,120),HARD)
         done(a,'RS01',f)
 
+def menu_plates(lit):
+    """The plates of the system menu, and one without its lettering: a smooth surface through every point that no lettering comes near. One plate is stored with empty columns on its right."""
+    W=[art('CS_MENU',4*lit+i) for i in range(4)]; F=[a[:,:144] for a in W]; h,w=32,144; y,x=np.mgrid[:h,:w]; inside=(y>=8)&(y<=25)&(x>=40)&(x<=138); rows=[]; vals=[]
+    for a in F:
+        txt=(np.abs(a[...,:3]-nd.median_filter(a[...,:3],(1,41,1))).sum(2)>26)&inside; xs=np.where(txt.any(0))[0]; far=inside&(x<xs.min()-12); rows.append(np.stack([x[far],y[far]],1)); vals.append(a[far].copy())
+    edge=(y==8)&(x>=40)&(x<=136)
+    P=np.concatenate(rows+[np.stack([x[edge],y[edge]],1)]).astype(float); V=np.concatenate(vals+[F[2][edge].copy()]); B=lambda p:np.stack([np.ones(len(p)),p[:,0]/100,(p[:,0]/100)**2,(p[:,0]/100)**3,p[:,1]/100],1)
+    k=np.linalg.lstsq(B(P),V,rcond=None)[0]; return W,F,(B(np.stack([x.ravel(),y.ravel()],1).astype(float))@k).reshape(h,w,4)
+def menu_words(a,plate,text,lit):
+    y,x=np.mgrid[:32,:144]; wipe=(x>=26)&(x<=139)&(y>=8)&(y<=26)|(x>=78)&(x<=132)&(y==7); a[wipe]=plate[wipe]
+    letter(a,[words(text,'narrow',11.5,92,1.04,134,22.5,'r',least=.8)],(185,185,185) if lit else (149,149,149),[(1.2,1.6,(0,70,76) if lit else (30,30,30),.55),(1,.35,(0,104,113) if lit else (51,51,51),.95)],bold=0)
 @family
-def system():   # one plate is stored with empty columns on its right
+def system():
     for lit in (0,1):
-        W=[art('CS_MENU',4*lit+i) for i in range(4)]; F=[a[:,:144] for a in W]; h,w=32,144; y,x=np.mgrid[:h,:w]; inside=(y>=8)&(y<=25)&(x>=40)&(x<=138); wipe=(x>=26)&(x<=139)&(y>=8)&(y<=26)|(x>=78)&(x<=132)&(y==7); rows=[]; vals=[]
-        for i,a in enumerate(F): # the plate without its lettering: a smooth surface through every point that no lettering comes near
-            txt=(np.abs(a[...,:3]-nd.median_filter(a[...,:3],(1,41,1))).sum(2)>26)&inside; xs=np.where(txt.any(0))[0]; far=inside&(x<xs.min()-12); rows.append(np.stack([x[far],y[far]],1)); vals.append(a[far].copy())
-        edge=(y==8)&(x>=40)&(x<=136)
-        P=np.concatenate(rows+[np.stack([x[edge],y[edge]],1)]).astype(float); V=np.concatenate(vals+[F[2][edge].copy()]); B=lambda p:np.stack([np.ones(len(p)),p[:,0]/100,(p[:,0]/100)**2,(p[:,0]/100)**3,p[:,1]/100],1)
-        k=np.linalg.lstsq(B(P),V,rcond=None)[0]; plate=(B(np.stack([x.ravel(),y.ravel()],1).astype(float))@k).reshape(h,w,4)
-        for i,text in enumerate(T['system menu']):
-            a=F[i]; a[wipe]=plate[wipe]
-            letter(a,[words(text,'narrow',11.5,92,1.04,134,22.5,'r',least=.8)],(185,185,185) if lit else (149,149,149),[(1.2,1.6,(0,70,76) if lit else (30,30,30),.55),(1,.35,(0,104,113) if lit else (51,51,51),.95)],bold=0); done(W[i],'CS_MENU',4*lit+i)
+        W,F,plate=menu_plates(lit)
+        for i,text in enumerate(T['system menu']): menu_words(F[i],plate,text,lit); done(W[i],'CS_MENU',4*lit+i)
+# The pause menu is not in the game. Its plates are those of the system menu, its title is made like "NEW GAME" and "EXTRA MODE". js/screens.js lists the same names in the same order.
+PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING']
+@family
+def pause():
+    """PAUSE_00 is the title; then each name has a plain plate and a lit one."""
+    put=lambda a,f: save(a,f'{WEB}/assets/images/PAUSE_{f:02d}.png')
+    for lit in (0,1):
+        W,F,plate=menu_plates(lit)
+        for i,text in enumerate(PAUSE): a=F[2].copy(); menu_words(a,plate,text,lit); put(a,1+2*i+lit)
+    h,w=56,132; text='PAUSE'; width=measure(text,'title',25.6,.71); x1=6+2+5+width+5+2 # a frame of 2 pixels, 5 from the letters
+    big=mask((w,h),[(text,13,42.6,'title',25.6,.71,'l',0)]); out=np.zeros((h*SS,w*SS),np.float32); bar(out,6,11,x1,48,6); hole=np.zeros_like(out); bar(hole,8,13,x1-2,46,4); frame=np.where(hole>.5,0,out)
+    glow=lambda m,near,loss: np.clip((near-loss*np.maximum(0,small(nd.distance_transform_edt(m<.5).astype(np.float32))/SS-.5))/255,0,1) # red, weaker by `loss` with every pixel
+    g=1-(1-glow(frame,126,28))*(1-glow(big,145,66)); a=np.zeros((h,w,4),np.float32); a[...,0]=185+.277*np.minimum(255*g,160); a[...,3]=255*g
+    comb=honeycomb(h+30,w+9,18.67)[30:,9:,None]; gold=np.array((255,156,0))*(1-comb)+np.array((255,236,0))*comb
+    over(a,grow(big,.5)*.8,(255,10,0)); over(a,small(np.maximum(big,frame)),gold); put(a,0)
 @family
 def signs():
     """Place signs. The panel behind the letters is a honeycomb that repeats every 56 columns, so it can be put back exactly; only its fade to the left differs from sign to sign."""
@@ -109,7 +128,7 @@ def signs():
         if not m or m[1] not in T['places']: continue
         a=art(n); t=a[42:80]; solid=(t[...,3]>250)&(t[...,:3].max(2)>120); xs=np.where(solid.any(0))[0]; x0,x1=xs.min(),xs.max(); ends=[]
         for lo,hi in ((x0,x0+10),(x1-10,x1)): q=t[:,lo:hi+1][solid[:,lo:hi+1]]; ends.append(np.median(q[q.sum(1)>=np.percentile(q.sum(1),60)],0)[:3])
-        item=words(T['places'][m[1]],'serif',20.5,400,.86,x1+1,66,'r'); c,s=item[4],item[5]; from lettering import measure
+        item=words(T['places'][m[1]],'serif',20.5,400,.86,x1+1,66,'r'); c,s=item[4],item[5]
         start=x1-measure(item[0],'serif',c,s); r=fade(a); panel=np.where(r>8)[0].min(); d=int(max(0,panel+62-start))
         if d: a[:,:,3]=np.concatenate([a[:,d:,3],np.repeat(a[:,-1:,3],d,1)],1); r=np.concatenate([r[d:],np.repeat(r[-1:],d)])
         a[36:88,:,:3]=back; a[36:88,:,3]=r+line*(255-r)

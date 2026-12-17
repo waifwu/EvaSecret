@@ -3,17 +3,20 @@
 import { Reel } from './art.js';
 import { StoryLayer } from './story-text.js';
 import { TICK } from './stage.js';
+import { after } from './clock.js';
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const place = (e, x, y, w, h) => { for (const [k, v] of Object.entries({ x, y, w, h })) e.style.setProperty(`--${k}`, v); e.classList.add('at'); return e; };
-const under = () => document.querySelector('dialog[open]'); // one of the page's own windows covers the game
+// The outline of a bar in the art, in percent of its button: that much of the art lights up when the bar is selected.
+const shape = (b, points) => { b.style.setProperty('--shape', `polygon(${points})`); return b; };
 const frames = n => n * TICK, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'before', PageDown: 'after' };
 // Every question the game asks here starts on "No", except the two about system data.
 const ASK = {
-  title: { text: 'タイトルへ戻りますか？', en: 'Go back to the title screen?', x: 208, start: 1 },
-  system: { text: 'システムデータをセーブしますか？', en: 'Save the system data?', x: 160, start: 0 },
-  warn: { text: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', en: 'Without saving the system data,\nwhat you unlocked in Extra is lost.\nSave it?', x: 140, start: 0 },
-  save: { text: 'セーブしますか？', en: 'Save here?' }, over: { text: 'セーブデータを上書きしますか？', en: 'Replace this save?' }, load: { text: 'セーブデータをロードしますか？', en: 'Load this save?' },
+  title: { ja: 'タイトルへ戻りますか？', en: 'Go back to the title screen?', es: '¿Volver a la pantalla de título?', x: 208, start: 1 },
+  system: { ja: 'システムデータをセーブしますか？', en: 'Save the system data?', es: '¿Guardar los datos del sistema?', x: 160, start: 0 },
+  warn: { ja: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', en: 'Without saving the system data,\nwhat you unlocked in Extra is lost.\nSave it?', es: 'Si no se guardan los datos del sistema,\nse pierde lo desbloqueado en Extra.\n¿Guardarlos?', x: 140, start: 0 },
+  save: { ja: 'セーブしますか？', en: 'Save here?', es: '¿Guardar aquí?' }, over: { ja: 'セーブデータを上書きしますか？', en: 'Replace this save?', es: '¿Sobrescribir esta partida?' },
+  load: { ja: 'セーブデータをロードしますか？', en: 'Load this save?', es: '¿Cargar esta partida?' },
 };
 // Options, as the program lists them: name, its steps (loudness in percent, or 60ths of a second per letter), and the art of each step.
 const LOUD = ['silent', 'quiet', 'normal', 'loud'];
@@ -21,29 +24,38 @@ const ROWS = [
   { kind: 'voice', label: 'Voices', steps: [0, 80, 90, 100], y: 86, names: LOUD }, { kind: 'music', label: 'Music', steps: [0, 70, 80, 90], y: 147, names: LOUD }, { kind: 'effects', label: 'Sound effects', steps: [0, 80, 90, 100], y: 208, names: LOUD },
   { kind: 'speed', label: 'Text speed', steps: [4, 2, 0], y: 269, art: [4, 2, 5], names: ['slow', 'normal', 'fast'] },
 ];
+// The plates of the pause menu, in the order tools/english_art.py draws them: number 0 is the title, then every plate has a plain picture and a lit one.
+const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING'];
+export const PAUSE = { f: [[132, 56], ...PLATES.flatMap(() => [[144, 32], [144, 32]])].map(([w, h], i) => [`PAUSE_${String(i).padStart(2, '0')}.png`, w, h, 0, 0]) };
+export const plate = (name, lit) => 1 + 2 * PLATES.indexOf(name) + lit;
 
+// The script's own screens use one of these. The pause menu has a second one, which lies `over` the first and runs while the story's time stands still.
 export class Screens {
-  constructor(root, game, places) { Object.assign(this, { root, game, places }); }
+  constructor(root, game, places, over = false) { Object.assign(this, { root, game, places, over }); }
+  get covered() { return !!document.querySelector('dialog[open]') || (!this.over && this.game.paused); } // by the history or the pause menu
+  get back() { return this.root.firstChild && this.handlers.at(-1).back; } // what Escape does here
   get console() { return this.game.stage.console; }
   get calm() { return this.game.stage.calm; }
 
   // Shows `node` until `run` calls its first argument with the answer. `move` and `back` handle the arrow keys and Escape;
   // without `move` the arrows step through the buttons. `fade` is how long the screen takes to appear and to go, in ms.
-  ask(node, run, { move, back, fade = [0, 0] } = {}) {
+  ask(node, run, options = {}) {
+    if (!this.over && this.game.paused) return this.game.gate.then(() => this.ask(node, run, options)); // nothing new opens under the pause menu
+    const { move, back, fade = [0, 0] } = options;
     let answer; const screen = el('div', { className: 'screen' }); screen.append(node); this.root.replaceChildren(screen); this.handlers = [{ move, back }];
     const keys = e => {
-      if (under() || screen.inert || node.inert || e.ctrlKey || e.metaKey || e.altKey) return; const dir = KEYS[e.key], top = this.handlers.at(-1);
-      if (e.key === 'Escape' && top.back) { e.preventDefault(); top.back(); return; } if (!dir) return; e.preventDefault(); if (top.move) { top.move(dir); return; }
+      if (this.covered || screen.inert || node.inert || e.ctrlKey || e.metaKey || e.altKey) return; const dir = KEYS[e.key], top = this.handlers.at(-1);
+      if (e.key === 'Escape' && top.back) { e.preventDefault(); if (!e.repeat) top.back(); return; } if (!dir) return; e.preventDefault(); if (top.move) { top.move(dir); return; }
       const b = [...screen.querySelectorAll('button:not(:disabled)')].filter(x => !x.closest('[inert]')), step = dir === 'down' || dir === 'right' || dir === 'after' ? 1 : -1, at = b.indexOf(document.activeElement); b[at < 0 ? (step > 0 ? 0 : b.length - 1) : (at + step + b.length) % b.length]?.focus();
     };
     this.settle(screen); screen.onmousedown = e => { if (!e.target.closest('button')) e.preventDefault(); }; // a click on empty space keeps the current item selected
     return this.game.wait(done => {
-      let over = false, timer; addEventListener('keydown', keys); if (fade[0] && !this.calm) screen.animate([{ opacity: 0 }, { opacity: 1 }], fade[0]);
+      let over = false, stop; addEventListener('keydown', keys); if (fade[0] && !this.calm) screen.animate([{ opacity: 0 }, { opacity: 1 }], fade[0]);
       run((v, out = fade[1]) => {
         if (over) return; over = true; answer = v; screen.inert = true; if (!out || this.calm) return done();
-        screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: out, fill: 'forwards' }); timer = setTimeout(done, out);
+        screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: out, fill: 'forwards' }); if (this.over) setTimeout(done, out); else stop = after(out, done);
       });
-      return () => { clearTimeout(timer); removeEventListener('keydown', keys); screen.remove(); };
+      return () => { stop?.(); removeEventListener('keydown', keys); screen.remove(); };
     }, { fast: false }).then(() => answer);
   }
   // Browsers send no focus event while their window is in the background, so the art is told by hand which item is selected.
@@ -55,7 +67,7 @@ export class Screens {
   }
   // One picture of a sprite. If its animation never ends, as with changing backgrounds and the glow of a selected item, it is painted again for every frame while `on` says so, each time from the start.
   art(sprite, n, on = () => true) {
-    const f = sprite.frames[n]; if (!sprite.anims?.[n]?.some(([op]) => op === 2)) return Object.assign(f.img.cloneNode(), { alt: '' });
+    const f = sprite.frames[n]; if (!sprite.anims?.[n]?.some(([op]) => op === 2)) { const img = Object.assign(f.img.cloneNode(), { alt: '' }); img.relabel = () => { img.src = sprite.frames[n].img.src; }; return img; }
     let reel = null; return this.board((x, t) => { if (!on()) { reel = null; return; } reel ??= new Reel(sprite, n); reel.advance(t); reel.draw(x, -f.x, -f.y); }, f.w, f.h);
   }
   zone(x, y, w, h, label, pick, aim) {
@@ -64,6 +76,8 @@ export class Screens {
   }
   // A line of game text: `y` is where the letters stand, as in the program.
   words(text, x, y, size, line, color, className = '') { const p = el('p', { className: `words ${className}`, textContent: text }); for (const [k, v] of Object.entries({ x, y, size, line })) p.style.setProperty(`--${k}`, v); p.style.color = color; return p; }
+  // After a change of language: the pictures and the choices of the screen now open.
+  relabel() { for (const x of this.root.querySelectorAll('img, .choices')) x.relabel?.(); }
   click(n) { this.game.sound.click(n); }
   load(...names) { return this.game.current(Promise.all(names.map(n => this.game.art.load(n)))); }
   image(sprite, n, x, y) { const f = sprite.frames[n]; return place(this.art(sprite, n), x + f.x, y + f.y, f.w, f.h); }
@@ -80,7 +94,7 @@ export class Screens {
       items.forEach(([on, off, label, value, sound, out], i) => { const b = this.button(menu, off, on, 320, 288 + 28 * i, label, () => done(value, frames(out)), sound); node.append(b); });
       node.querySelectorAll('button')[Math.max(0, start)].focus();
       // Left alone, the original plays its demo movie.
-      let timer; const idle = () => { clearTimeout(timer); timer = setTimeout(() => (under() ? idle() : node.isConnected && done(-1, frames(50))), 75000); }; idle(); node.onpointermove = node.onkeydown = idle;
+      let timer; const idle = () => { clearTimeout(timer); timer = setTimeout(() => (this.covered ? idle() : node.isConnected && done(-1, frames(50))), 75000); }; idle(); node.onpointermove = node.onkeydown = idle;
     }, { fade: [frames(100), 0] });
   }
 
@@ -93,6 +107,21 @@ export class Screens {
     }, { back: () => back(), fade: [frames(10), frames(10)] });
   }
 
+  // The pause menu. The game has none: this is its SYSTEM MENU with more plates, each 16 to the right of the last one and 27 below it, as there.
+  // For fingers and small windows the plates are larger and stand in two columns. `items` are { name, off, ask }; answers { at, item }.
+  async pause(items, at) {
+    const [art] = await this.load('PAUSE'), node = el('div', { role: 'dialog', ariaModal: 'true', ariaLabel: 'Pause menu' }), big = matchMedia('(pointer: coarse)').matches || this.root.clientWidth < 560; this.lit = null;
+    const spot = i => (big ? [56 + 12 * (i % 6) + 262 * Math.floor(i / 6), 88 + 58 * (i % 6)] : [250 + 16 * i, 248 + Math.round(27 * (i - items.length / 2))]);
+    return this.ask(node, done => {
+      const buttons = items.map((item, i) => {
+        const { name, off, ask } = item, pick = async () => { if (!ask || !(await this.box(ask, node))) done({ at: i, item }); }, [x, y] = spot(i);
+        const b = this.button(art, plate(name, 0), plate(name, 1), x, y, name[0] + name.slice(1).toLowerCase(), pick, i ? 2 : 3); b.disabled = !!off; return big ? place(b, x, y, 230, 51) : b;
+      });
+      node.append(this.image(art, 0, big ? 24 : 40, big ? 18 : 28), ...buttons); (buttons[at].disabled ? buttons[0] : buttons[at]).focus({ preventScroll: true });
+      this.leave = () => { if (!buttons[0].inert) buttons[0].click(); }; this.handlers[0].back = this.leave; this.again = () => done({ at });
+    }).then(answer => { this.leave = this.again = null; return answer; });
+  }
+
   // The chapter result. Its art is on the stage, under the story map.
   result() {
     const node = el('div'), part = this.console.result; return this.ask(node, done => {
@@ -102,25 +131,25 @@ export class Screens {
 
   // Story choices: [{ text }], answered with the index. As in the original nothing is selected until you move.
   async choice(items, style) {
-    const [art] = await this.load('W_SLCT'), base = { 0: 0, 3: 3, 6: 6 }[style] ?? 6, width = { 0: 264, 3: 144, 6: 381.6 }[base], row = 25.92, top = 224 - items.length * row / 2, node = el('div', { role: 'group', ariaLabel: 'Choices', tabIndex: -1 });
+    const [art] = await this.load('W_SLCT'), base = { 0: 0, 3: 3, 6: 6 }[style] ?? 6, width = { 0: 264, 3: 144, 6: 381.6 }[base], row = 25.92, top = 224 - items.length * row / 2, node = el('div', { className: 'choices', role: 'group', ariaLabel: 'Choices', tabIndex: -1 });
     node.append(this.image(art, base, 320, top - 22), ...items.map((_, i) => this.image(art, base + 1, 320, top + row * i)), this.image(art, base + 2, 320, top + row * items.length));
     return this.ask(node, done => {
       items.forEach((item, i) => {
         const b = place(el('button', { type: 'button', className: 'choice', textContent: item.text }), 320 - width / 2, top + row * i, width, row);
-        b.onpointermove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); }; b.onfocus = () => { this.click(1); node.querySelector('.lit')?.classList.remove('lit'); b.classList.add('lit'); layer.layout(); }; b.onclick = () => { this.click(2); done(i); }; node.append(b);
+        b.onpointermove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); }; b.onfocus = () => { if (!b.classList.contains('lit')) this.click(1); node.querySelector('.lit')?.classList.remove('lit'); b.classList.add('lit'); layer.layout(); }; b.onclick = () => { this.click(2); done(i); }; node.append(b);
       });
-      const layer = new StoryLayer(node); layer.layout(); node.focus({ preventScroll: true });
+      const layer = new StoryLayer(node); layer.layout(); node.focus({ preventScroll: true }); node.relabel = () => { node.querySelectorAll('.choice').forEach((b, i) => { b.textContent = items[i].text; }); layer.layout(); };
     });
   }
 
   // A question box. Answers 0 for yes and 1 for no.
   async box(kind, host) {
-    const [art] = await this.load('W_DIALG'), q = ASK[kind], { english } = this.game, text = english ? q.en : q.text, lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.en });
+    const [art] = await this.load('W_DIALG'), q = ASK[kind], { tongue } = this.game, text = q[tongue], lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.en });
     const top = own ? (lines === 1 ? 144 : 134) : (448 - rows * 26 - 92) * 0.45, end = top + 46 + 26 * rows, y = end - (own ? 16 : 13), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
     node.append(this.board((x, t) => {
       x.drawImage(art.frames[0].img, 77, top); for (let i = 0; i < rows; i++) x.drawImage(art.frames[1].img, 77, top + 46 + 26 * i); x.drawImage(art.frames[2].img, 77, end);
       for (const [i, px] of [[side.at_ ? 0 : 1, 260], [side.at_ ? 3 : 2, 380]]) { reels[i].advance(t); reels[i].draw(x, px, y); }
-    }), own ? this.words(text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf', english ? 'middle' : '') : this.words(text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'));
+    }), own ? this.words(text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf', tongue === 'ja' ? '' : 'middle') : this.words(text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'));
     const build = done => {
       const pick = i => { this.click(i ? 3 : 2); done(i); }, aim = i => { if (side.at_ !== undefined && side.at_ !== i) this.click(1); side.at_ = i; };
       side.push(this.zone(224, y - 14, 72, 29, 'Yes', () => pick(0), () => aim(0)), this.zone(344, y - 14, 72, 29, 'No', () => pick(1), () => aim(1))); node.append(...side);
@@ -144,7 +173,7 @@ export class Screens {
         if (i < 0 || i >= n) return; if (i !== part.at) { this.click(6); part.turn(i); }
         buttons.forEach((b, k) => { const d = k - i; b.style.setProperty('--y', 162 + 51 * d); b.hidden = Math.abs(d) > 3; b.setAttribute('aria-current', !d); }); if (document.activeElement !== buttons[i]) buttons[i].focus({ preventScroll: true });
       };
-      const system = this.zone(278, 400, 160, 32, 'System menu', () => toggle(!menu)), toggle = open => {
+      const system = shape(this.zone(278, 400, 160, 32, 'System menu', () => toggle(!menu)), '1.6% 9.4%, 88% 9.4%, 92.4% 30%, 92.4% 90%, 9.5% 90%'), toggle = open => {
         this.click(open ? 12 : 3); part.toggle(open); show(open);
       };
       const show = open => {
@@ -166,7 +195,7 @@ export class Screens {
       const zones = []; let busy = false; const go = i => { if (i && i !== part.at) { part.at = i; this.click(1); } zones[part.at].focus({ preventScroll: true }); };
       const pick = async () => { if (busy) return; busy = true; this.click(2); const chapter = await part.choose(); done({ chapter }); };
       for (let i = 1; i < length; i++) { const n = part.node(i); if (!n.chapter) continue; const number = game.vars.table2('CHAPTER_DATA')[n.chapter * 10 + 8]; const f = part.marks[i][0].sprite.frames[part.marks[i][0].frame]; zones[i] = this.zone(n.x + f.x, n.y + f.y, f.w, f.h, `Chapter ${number || n.chapter}${part.open_(i) ? '' : ', not finished yet'}`, () => { part.at = i; pick(); }, () => { if (part.at !== i) { part.at = i; this.click(1); } zones.forEach((z, k) => { z.tabIndex = k === i ? 0 : -1; }); }); node.append(zones[i]); }
-      const leave = () => { this.click(3); done({ chapter: 0 }); }; node.append(this.zone(48, 399, 148, 26, 'Back', leave)); // the CANCEL bar in the art
+      const leave = () => { this.click(3); done({ chapter: 0 }); }; node.append(shape(this.zone(48, 399, 148, 26, 'Back', leave), '0 0, 100% 0, 93% 100%, 0 100%')); // the CANCEL bar in the art
       this.handlers[0].move = dir => go(part.node(part.at)[dir]); this.handlers[0].back = leave; go(part.at);
     }, {});
   }
@@ -186,7 +215,7 @@ export class Screens {
       const focus = () => { stop(); zones[at].focus({ preventScroll: true }); };
       const press = (b, sound, then) => { if (pressed) return; pressed = b; this.click(sound); setTimeout(() => { pressed = null; then(); }, frames(8)); };
       const turn = by => { if (page + by < 0 || page + by >= pages) return; press(by < 0 ? 'before' : 'after', 14, async () => { page += by; while (at >= count()) at -= 4; small = []; name(); sides(); focus(); await fetch_(); }); };
-      const leave = () => press('leave', 3, () => done(0)), before = this.zone(163, 396, 96, 32, 'Previous page', () => turn(-1)), after = this.zone(381, 396, 96, 32, 'Next page', () => turn(1)), quit = this.zone(264, 396, 112, 32, 'Back', leave), sides = () => { before.disabled = page === 0; after.disabled = page === pages - 1; };
+      const leave = () => press('leave', 3, () => done(0)), before = shape(this.zone(163, 396, 96, 32, 'Previous page', () => turn(-1)), '3.5% 35%, 11% 10%, 97.5% 10%, 97.5% 96%, 11% 96%, 3.5% 75%'), after = shape(this.zone(381, 396, 96, 32, 'Next page', () => turn(1)), '2.5% 10%, 89% 10%, 96.5% 35%, 96.5% 75%, 89% 96%, 2.5% 96%'), quit = shape(this.zone(264, 396, 112, 32, 'Back', leave), '3% 10%, 97% 10%, 97% 96%, 3% 96%'), sides = () => { before.disabled = page === 0; after.disabled = page === pages - 1; };
       const view = async k => {
         at = k; const i = page * 12 + k; if (!seen(i)) { this.click(4); return; } if (open) return; this.click(11); open = { alpha: 0, by: 0.05 }; const sprite = await game.art.load(list[i][2]); open.reel = new Reel(sprite, 0);
         const shut = () => { if (!open || open.by < 0) return; this.click(3); open.by = -0.05; }, cover = this.zone(0, 0, 640, 448, `Picture ${i + 1}. Close`, shut, () => {}); for (const z of node.children) z.inert = true; node.append(cover); cover.focus(); this.handlers.push({ move: () => {}, back: shut }); open.end = () => { cover.remove(); for (const z of node.children) z.inert = false; this.handlers.pop(); open = null; focus(); };
@@ -209,7 +238,7 @@ export class Screens {
 
   // The original options: four steps for each kind of sound, three speeds for the text.
   async settings() {
-    const { game } = this, [bg, art] = await this.load('OPT_BG01', 'OPT01'), node = el('div'), reel = {}, get = n => (reel[n] ??= new Reel(art, n)); let row = 0, col = game.step(ROWS[0]);
+    const { game } = this, [bg, art] = await this.load('OPT_BG01', 'OPT01'), node = el('div', {}, ...await this.backdrop()), reel = {}, get = n => (reel[n] ??= new Reel(art, n)); let row = 0, col = game.step(ROWS[0]);
     return this.ask(node, done => {
       const zones = ROWS.map((r, i) => r.steps.map((_, k) => this.zone(277 + 70 * k, r.y, 70, 48, `${r.label}: ${r.names[k]}`, () => { this.click(2); game.choose_(r, k); name(); }, () => aim(i, k))));
       const leave = sound => { this.click(sound); done(0); }, exit = this.zone(479, 326, 86, 48, 'Exit', () => leave(2), () => aim(4, 0)); 
@@ -223,9 +252,11 @@ export class Screens {
     }, { fade: [frames(10), frames(10)] });
   }
 
+  // The honeycomb behind the options and the saves. The script puts it on the stage itself; in the pause menu it comes with the screen.
+  async backdrop() { if (!this.over) return []; const [comb] = await this.load('SL01'); return [this.image(comb, 0, 0, 0)]; }
   // The original save and load screen: one long row of slots that slides past. Loading also shows the saves the game made by itself.
-  async row(saving) {
-    const { game } = this, [art, empty, full, chosen] = await this.load('SL02', 'SL_ICON1', 'SL_ICON2', 'SL_ICON3'), node = el('div'); let rows = game.slots(saving), at = 0, cancel = false, shift = 0, goal = null; const n = rows.length, reels = {};
+  async row(saving, moment = this.game.point) {
+    const { game } = this, [art, empty, full, chosen] = await this.load('SL02', 'SL_ICON1', 'SL_ICON2', 'SL_ICON3'), node = el('div', {}, ...await this.backdrop()); let rows = game.slots(saving), at = 0, cancel = false, shift = 0, goal = null; const n = rows.length, reels = {};
     const newest = rows.reduce((a, r, i) => (r.save && (a < 0 || r.save.date > rows[a].save.date) ? i : a), -1); at = Math.max(0, newest); const off = i => { const k = ((i - at) % n + n) % n; return k > n / 2 ? k - n : k; };
     return this.ask(node, done => {
       const subject = this.words('', 192, 374, 22, 24.2, '#aee7ff'), comment = this.words('', 48, 400, 22, 24.2, '#aee7ff');
@@ -233,13 +264,13 @@ export class Screens {
       const leave = sound => { this.click(sound); done(0); }, quit = this.zone(488, 392, 128, 32, 'Cancel', () => leave(2), () => { if (!cancel) { cancel = true; this.click(1); lay(); } });
       const lay = () => {
         const s = rows[at].save, moving = goal || shift; zones.forEach((z, i) => { const k = off(i); z.style.setProperty('--x', 171 + 70 * k); z.hidden = k < -2 || k > 6; z.tabIndex = k ? -1 : 0; z.setAttribute('aria-label', `${rows[i].label}: ${rows[i].save ? `${rows[i].save.title}, ${new Date(rows[i].save.date).toLocaleString('en')}` : 'empty'}`); });
-        subject.textContent = moving || cancel || !s ? '' : (s.subject ?? s.title); comment.textContent = moving || cancel || !s ? '' : `${stamp(s.date)}${rows[at].own ? `  ${rows[at].label}` : ''}`;
+        subject.textContent = moving || cancel || !s ? '' : (s.subject ?? s.title); subject.lang = s?.tongue ?? this.root.lang; comment.textContent = moving || cancel || !s ? '' : `${stamp(s.date)}${rows[at].own ? `  ${rows[at].label}` : ''}`;
       };
       const stamp = d => { const t = new Date(d), p = v => String(v).padStart(2, ' '); return `${t.getFullYear()}/${p(t.getMonth() + 1)}/${p(t.getDate())} ${p(t.getHours())}:${String(t.getMinutes()).padStart(2, '0')}`; };
       const slide = by => { if (!by) return; if (goal) { if (Math.sign(by) === goal.dir && goal.left < 4) goal.left++; return; } cancel = false; goal = { left: Math.abs(by), dir: Math.sign(by) }; next(); }, next = () => { at = (at + goal.dir + n) % n; shift = 70 * goal.dir; this.click(1); lay(); if (this.calm) settle(); }, settle = () => { shift = 0; if (--goal.left > 0) next(); else { goal = null; lay(); zones[at].focus({ preventScroll: true }); } };
       const pick = async () => {
         const r = rows[at]; if (!saving && !r.save) { this.click(4); return; } this.click(2); if (await this.box(saving ? (r.save ? 'over' : 'save') : 'load', node)) return;
-        if (!saving) { game.load(r.n); return; } const failed = game.store(r.n, game.point); rows = game.slots(saving); lay(); if (failed) comment.textContent = failed;
+        if (!saving) { game.load(r.n); return; } const failed = game.store(r.n, moment); rows = game.slots(saving); lay(); if (failed) comment.textContent = failed;
       };
       let spare = 0; node.append(this.board((x, t) => {
         const put = (f, px, py) => { const g = art.frames[f]; x.drawImage(g.img, px + g.x, py + g.y); }; for (spare += t; spare >= 1 && goal; spare--) { shift -= Math.sign(shift) * 14; if (!shift) settle(); } spare %= 1;
@@ -251,46 +282,17 @@ export class Screens {
     }, { fade: [frames(10), frames(10)] });
   }
 
-  // ---- The page's own windows, opened from the button bar. They are not part of the original game.
-  dialog(title, ...body) {
-    document.querySelector('dialog[open]')?.close(); const d = el('dialog', { lang: 'en' }), head = el('h2', { textContent: title, id: 'dialog-title' }), close = el('button', { type: 'button', textContent: 'Close', className: 'close' }); d.setAttribute('aria-labelledby', 'dialog-title');
-    close.onclick = () => d.close(); d.append(el('header', {}, head, close), ...body); d.onclose = () => { d.remove(); this.game.resume(); }; d.onclick = e => { if (e.target === d) d.close(); }; document.body.append(d); d.showModal(); return d;
-  }
-  saves(mode) {
-    const { game } = this, list = el('ol', { className: 'slots' }), saving = mode === 'save', can = game.canSave(); let armed = null;
-    const note = el('p', { role: 'status', textContent: !saving ? 'Pick a save to continue from.' : can ? 'Pick a slot. Saves stay in this browser.' : 'You can save whenever the game is waiting for you: at a line of text, a choice or the map.' });
-    const d = this.dialog(saving ? 'Save' : 'Load', note, list), rows = () => { const r = game.slots(false); return [...r.filter(s => s.own), ...r.filter(s => !s.own)]; };
-    const draw = () => list.replaceChildren(...rows().map(({ n, label, own, save: s }, i) => {
-      const b = el('button', { type: 'button' }); b.disabled = saving ? !can || own : !s;
-      const pic = el('img', { width: 160, height: 112, alt: '' }); if (s) pic.src = s.picture; else pic.className = 'empty';
-      b.append(pic, el('strong', { textContent: armed === i ? 'Replace this save?' : label }), el('span', { textContent: s ? s.title : 'Empty' }), ...(s ? [el('time', { dateTime: s.date, textContent: new Date(s.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })] : []));
-      b.onclick = () => {
-        if (!saving) { d.close(); game.load(n); } else if (s && armed !== i) { armed = i; draw(); list.children[i].firstChild.focus(); } else { const failed = game.save(n); armed = null; note.textContent = failed ?? `Saved in ${label.toLowerCase()}.`; draw(); list.children[i].firstChild.focus(); }
-      };
-      return el('li', {}, b);
-    })); draw();
-  }
-  options() {
-    const { game } = this, form = el('div', { className: 'options' }), row = (label, input, after) => { const id = `option-${label.toLowerCase().replace(/\W/g, '-')}`; input.id = id; form.append(el('label', { htmlFor: id, textContent: label }), input, after ?? el('span')); };
-    for (const [kind, label] of [['music', 'Music'], ['voice', 'Voices'], ['effects', 'Sound effects']]) {
-      const out = el('output', { textContent: `${Math.round(game.sound.level[kind] * 100)}%` }), i = el('input', { type: 'range', min: 0, max: 100, step: 5, value: game.sound.level[kind] * 100 });
-      i.oninput = () => { game.sound.volume(kind, i.value / 100); out.textContent = `${i.value}%`; game.remember(); }; i.onchange = () => { if (kind === 'effects') game.sound.click(2); }; row(label, i, out);
-    }
-    const speed = el('select'); for (const [v, t] of [[4, 'Slow'], [2, 'Normal'], [0, 'All at once']]) speed.append(el('option', { value: v, textContent: t, selected: game.settings.speed === v })); speed.onchange = () => { game.settings.speed = +speed.value; game.remember(); }; row('Text speed', speed);
-    if (game.translation) { const tongue = el('select'); for (const [v, t] of [['en', 'English'], ['ja', 'Japanese']]) tongue.append(el('option', { value: v, textContent: t, selected: game.settings.language === v })); tongue.onchange = () => { game.speak(tongue.value); game.remember(); }; row('Story language', tongue, el('span', { textContent: '' })); form.append(el('p', { textContent: 'A new language starts with the next line.' })); }
-    const quit = el('button', { type: 'button', textContent: 'Back to title screen' }), d = this.dialog('Options', form, el('footer', {}, quit)); quit.onclick = () => { d.close(); game.toTitle(); };
-  }
+  // ---- The lines of this scene so far, over the picture.
   // Keep a line of context when paging through the history.
   history() {
-    const open = document.querySelector('dialog[open]'), again = open?.classList.contains('history'); open?.close(); if (again) return;
-    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), page = el('div', {}, lines), d = el('dialog', { className: 'history', tabIndex: 0 }, page); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = !log.length || this.game.english ? 'en' : 'ja';
+    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), page = el('div', {}, lines), d = el('dialog', { className: 'history', tabIndex: 0 }, page); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = log.length ? this.game.tongue : 'en';
     const rows = 16, layer = new StoryLayer(page);
     const by = n => { lines.scrollTop += n * lines.clientHeight / rows; };
     d.onkeydown = e => {
       const n = { ArrowUp: -1, ArrowDown: 1, PageUp: 1 - rows, PageDown: rows - 1 }[e.key]; if (n) { e.preventDefault(); e.stopPropagation(); by(n); } else if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); d.close(); }
     };
-    d.onclick = () => { if (getSelection().isCollapsed) d.close(); }; d.onclose = () => { d.remove(); this.game.resume(); if (!document.querySelector('dialog[open]')) document.getElementById('next').focus({ preventScroll: true }); };
+    d.onclick = () => { if (getSelection().isCollapsed) d.close(); }; d.onclose = () => { d.remove(); this.game.resume(); document.getElementById('next').focus({ preventScroll: true, focusVisible: false }); };
     document.getElementById('stage').append(d); d.show(); d.focus({ preventScroll: true }); lines.scrollTop = lines.scrollHeight;
-    layer.layout(); lines.onscroll = () => layer.draw();
+    layer.layout(); lines.onscroll = () => layer.draw(); return new Promise(done => d.addEventListener('close', done));
   }
 }

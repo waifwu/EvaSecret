@@ -2,20 +2,20 @@
 @font-face { font-family: "Game letters"; src: url("assets/letters.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
 @font-face { font-family: "Inter"; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Noto Sans JP"; src: url("fonts/noto-sans-jp-500.ttf") format("truetype"); font-weight: 500; font-display: swap; }
-/* Colours are the game's own: its warm text colour and the orange of its card screen, on black. */
-:root { --ink: #ffd491; --mark: #ff7a1f; --ground: #000; --panel: #17130f; --line: #5c4a33; --letters: "Game letters", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; color-scheme: dark; }
+/* Colours are the game's own: its warm text colour, on black. */
+:root { --ink: #ffd491; --ground: #000; --panel: #17130f; --line: #5c4a33; --letters: "Game letters", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--ground); color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; }
+body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--ground); color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; }
 main { container-type: size; display: grid; place-items: center; min-height: 0; }
 [hidden] { display: none !important; }
 button, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+:focus-visible { outline: none; } /* the game marks what is selected by lighting it up, and so does everything here */
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
-/* Inter handles Latin characters in both languages. Noto covers the Japanese script. */
+/* Inter handles Latin characters in every language. Noto covers the Japanese script. */
 :root { --story: "Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", var(--letters); }
 
 /* The stage is 640 by 448 game pixels; --u is the size of one of them. */
@@ -23,11 +23,10 @@ button:disabled { cursor: default; }
 #stage { container-type: inline-size; position: relative; overflow: hidden; user-select: none; }
 #stage > * { --u: calc(100cqw / 640); --rim: drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000); } /* --rim: the soft black edge of the game's letters. A filter, so letters still hidden have none */
 .at { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
-#picture, #next, #screens, .screen { position: absolute; inset: 0; width: 100%; height: 100%; }
+#picture, #next, #screens, #pause, .screen { position: absolute; inset: 0; width: 100%; height: 100%; }
 #next { background: none; border: 0; padding: 0; }
-#next:focus-visible { outline-offset: -2px; }
 #movie { background: #000; object-fit: fill; }
-#text, #screens { pointer-events: none; }
+#text, #screens, #pause { pointer-events: none; }
 .screen { pointer-events: auto; }
 
 /* Layout and paint in game pixels, then scale the complete layer with #picture. */
@@ -49,59 +48,61 @@ button:disabled { cursor: default; }
   user-select: text;
   cursor: pointer;
 }
-.message:lang(en) { text-wrap-style: balance; }
+.message:is(:lang(en), :lang(es)) { text-wrap-style: balance; }
 
 .screen > div { position: absolute; inset: 0; }
-.screen > div:focus { outline: none; }
 .screen img, .screen canvas, .screen video { display: block; pointer-events: none; }
 .screen video { object-fit: fill; }
 .screen button { padding: 0; border: 0; background: none; }
 .art > * { width: 100%; height: 100%; }
 .art .selected, .art.lit .normal { display: none; }
 .screen .art.lit .selected { display: block; }
-.screen :is(.art, .zone:not(.bare), .choice):focus-visible { outline: none; } /* the art's own selected look marks the focus */
+/* Bars in the art that have no lit picture of their own. */
+.zone.bare::before { content: ""; position: absolute; inset: 0; clip-path: var(--shape); }
+.zone.bare:not(:disabled):is(:hover, :focus-visible)::before { backdrop-filter: brightness(1.6); }
+.screen .art:disabled { cursor: not-allowed; filter: brightness(0.4); }
+
+/* The pause menu's shade is the one behind the game's SYSTEM MENU, and appears as fast: 8 frames. It is darker at the bottom, where a line of text may stand under the plates. */
+#pause { background: linear-gradient(rgb(0 0 0 / 0.86), rgb(0 0 0 / 0.7)); opacity: 0; transition: opacity 133ms linear; }
+#pause.open { opacity: 1; }
+/* The corner: two plates of that menu, one step apart as there, at 5/8 of the size: so the first fits inside the bar at the top of the map, clear of its words. */
+#corner { position: absolute; inset: 0; pointer-events: none; }
+#corner button { padding: 0; border: 0; background: none; pointer-events: auto; --w: 90; --h: 20; }
+#corner img { display: block; width: 100%; height: 100%; }
+#menu { --x: 538; --y: 11; transition: opacity 133ms linear; }
+#mode { --x: 548; --y: 28; }
+#corner:not(.awake) #menu:not(:hover, :focus-visible) { opacity: 0; pointer-events: none; }
+:is(#menu, #begin):is(:hover, :focus-visible) .normal, :is(#menu, #begin):not(:hover, :focus-visible) .selected { display: none; }
+:is(#menu, #begin):is(:hover, :focus-visible) .selected { display: block; }
+#mode:is(:hover, :focus-visible) { filter: brightness(1.25); }
+#corner button:active { filter: brightness(0.8); }
+#stage:has(.history, #pause.open) #corner { visibility: hidden; }
+/* Fingers need more room, in the corner as in the menu. */
+@media (pointer: coarse) { #corner button { --w: 230; --h: 51; } #menu { --x: 390; } #mode { --x: 402; --y: 66; } }
+@media (prefers-reduced-motion: reduce) { #pause, #menu { transition: none; } }
 .choice { font: 500 calc(21 * var(--u)) / 1 var(--story); color: #eba794; white-space: nowrap; overflow: hidden; }
 .screen .choice.lit { color: #fff; background: #c18979; }
 /* Text the program writes itself. --y is the line the letters stand on. */
 .words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre; pointer-events: none; filter: var(--rim); }
 .words:lang(en) { letter-spacing: calc(0.3 * var(--u)); }
+.words:lang(es) { font-family: var(--story); font-weight: 500; font-size: calc(0.9 * var(--size) * var(--u)); letter-spacing: 0; } /* the game's letters have no accents */
 .words.middle { left: 0; width: 100%; text-align: center; }
 
-/* Both languages show 16 lines of history in the 396-pixel viewport. */
+/* Every language shows 16 lines of history in the 396-pixel viewport. */
 .history { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.68), #000); cursor: pointer; }
-.history:focus-visible { outline: none; } /* it fills the screen, so there is nothing else to confuse it with */
 .history .lines { box-sizing: border-box; margin: calc(11 * var(--u)) 0 0; height: calc(396 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(80 * var(--u)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 500 calc(20 * var(--u)) / calc(24.75 * var(--u)) var(--story); white-space: pre-wrap; user-select: text; }
-.history .lines:lang(en) { text-wrap-style: pretty; }
+.history .lines:is(:lang(en), :lang(es)) { text-wrap-style: pretty; }
 
 #intro { display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; }
 #intro p { margin: 0; max-width: 34ch; }
 #intro img { width: min(500px, 94cqw, 96cqh); height: auto; }
-#begin { min-width: 10rem; padding: 0.75rem 1.5rem; border: 0; border-radius: 4px; background: var(--mark); color: #000; font-weight: 700; }
-#begin:disabled { background: var(--line); color: var(--ink); }
-#problem { position: absolute; inset: auto 1rem 1rem; padding: 1rem; background: var(--panel); border: 1px solid var(--mark); user-select: text; }
+#begin { width: 216px; height: 48px; padding: 0; border: 0; background: none; } /* a plate of the pause menu, at one and a half times its size */
+#begin img { display: block; width: 100%; height: 100%; }
+#begin:disabled { filter: brightness(0.6); }
+#begin:disabled :is(.normal, .selected), #begin:not(:disabled) .wait { display: none; }
+#begin:active { filter: brightness(0.8); }
+#problem { position: absolute; inset: auto 1rem 1rem; padding: 1rem; background: var(--panel); border: 1px solid var(--line); user-select: text; }
 #problem p { margin: 0 0 0.75rem; }
 
-#tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; padding: 0.25rem; }
-#tools button, #problem button, dialog button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid transparent; border-radius: 4px; background: none; }
-#tools button:hover, #problem button, dialog button:hover:not(:disabled) { border-color: var(--line); }
-#tools button:disabled { opacity: 0.45; }
-#tools button:disabled:hover { border-color: transparent; }
-#tools [aria-pressed="true"] { background: var(--ink); color: #000; }
-#tools[inert] { visibility: hidden; }
-@media (min-aspect-ratio: 16 / 10) { body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto; } #tools { flex-flow: column; align-items: stretch; } #tools button { text-align: left; } }
-
-dialog { width: min(46rem, 100vw - 2rem); max-height: min(44rem, 100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-dialog h2 { margin: 0; font-size: 1.25rem; }
-dialog footer { margin-top: 1.25rem; }
-dialog .close, dialog footer button { border-color: var(--line); }
-.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
-.slots button { display: grid; width: 100%; height: 100%; align-content: start; gap: 0.15rem; padding: 0.5rem; text-align: left; border-color: var(--line); }
-.slots button:disabled { opacity: 0.45; }
-.slots img { width: 100%; height: auto; aspect-ratio: 640 / 448; background: #000; }
-.slots span, .slots time { font-size: 0.875rem; overflow-wrap: anywhere; }
-.options { display: grid; grid-template-columns: auto minmax(0, 1fr) 4ch; gap: 1rem; align-items: center; margin-top: 1rem; }
-.options input { accent-color: var(--mark); width: 100%; min-height: 1.5rem; }
-.options select { min-height: 2.75rem; padding: 0 0.5rem; background: #000; border: 1px solid var(--line); border-radius: 4px; }
-.options output { font-variant-numeric: tabular-nums; text-align: right; }
+#problem button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: none; }
+#problem button:is(:hover, :focus-visible) { border-color: var(--ink); color: #000; background: var(--ink); }

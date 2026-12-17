@@ -19,24 +19,18 @@
     <div id="text" role="log" aria-label="Dialogue" aria-live="polite"></div>
     <video id="movie" class="at" playsinline hidden></video>
     <div id="screens"></div>
+    <div id="corner" lang="en">
+      <button id="menu" class="art at" type="button" aria-label="Pause menu" aria-keyshortcuts="Escape P"><img class="normal" src="assets/images/PAUSE_31.png" width="144" height="32" alt=""><img class="selected" src="assets/images/PAUSE_32.png" width="144" height="32" alt=""></button>
+      <button id="mode" class="at" type="button" hidden><img width="144" height="32" alt=""></button>
+    </div>
+    <div id="pause"></div>
     <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
   </div>
   <div id="intro" lang="en">
     <img src="assets/title-en.png" onerror="this.onerror = null; this.src = 'assets/images/RS02.png'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
-    <button id="begin" type="button" disabled>Loading…</button>
-    <p id="intro-note">Click, tap or press Enter for the next line. Hold Ctrl to fast-forward.</p>
+    <button id="begin" class="art" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/PAUSE_39.png" width="144" height="32" alt="Loading…"><img class="normal" src="assets/images/PAUSE_37.png" width="144" height="32" alt="Start"><img class="selected" src="assets/images/PAUSE_38.png" width="144" height="32" alt=""></button>
+    <p id="intro-note">Click, tap or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</p>
   </div>
 </main>
-<nav id="tools" aria-label="Game controls" lang="en" inert>
-  <button id="auto" type="button" aria-pressed="false">Auto</button>
-  <button id="skip" type="button" aria-pressed="false">Fast-forward</button>
-  <button id="scene" type="button" hidden>Skip scene</button>
-  <button id="log" type="button">Log</button>
-  <button id="hide" type="button" aria-pressed="false" disabled>Hide text</button>
-  <button id="save" type="button">Save</button>
-  <button id="load" type="button">Load</button>
-  <button id="options" type="button">Options</button>
-  <button id="full" type="button">Full screen</button>
-</nav>
 </body>
 </html>

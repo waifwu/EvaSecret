@@ -14,31 +14,42 @@ The `assets` and `data` folders hold copyrighted game files taken from your own 
 
 ## Language
 
-The game is in English: every line and choice, and the lettering inside the pictures and videos, redrawn in the game's own style: menus, options, place signs, chapter cards, the cards between scenes and the tutorial. Voices stay Japanese. Options > Story language switches to the original and back: pictures change at once, the text with the next line, and videos the next time one plays. Saves work in both languages.
+The story can be read in English, Spanish or the original Japanese. Voices stay Japanese.
+
+- **English** covers every line and choice, and the lettering inside the pictures and videos, redrawn in the game's own style: menus, options, place signs, chapter cards, the cards between scenes and the tutorial.
+- **Spanish** is text only: every line and choice, the chapter names in the saves and the question boxes, in neutral Latin American Spanish. Pictures and videos show the English lettering.
+
+The pause menu has a plate for the next language: SPANISH TEXT, then JAPANESE TEXT, then ENGLISH TEXT again. The line on screen, the text log, choices and pictures change at once, and videos the next time one plays. A line from a save made before this worked changes with the next one. Saves work in every language.
 
 ## Controls
 
 | Action | How |
 | --- | --- |
 | Next line, finish the current line | Click, tap, Enter or Space |
+| Pause menu | Escape or P, or the PAUSE plate that appears in the corner when the pointer moves. On the map, and in screens that Escape closes, use P or the plate |
 | Menus and the map | Arrow keys and Enter, or the mouse; the wheel turns the list of places and the row of saves |
 | System menu on the map | Escape, or click SYSTEM MENU |
 | Album pages | Page Up and Page Down, or the buttons in the picture |
-| Earlier lines of the scene | Page Up, the up arrow, wheel up, or the Log button; Escape or a click closes it |
-| Hide the text to see the picture | H, or the Hide text button; the next click brings it back |
-| Fast-forward | Hold Ctrl, or the Fast-forward button |
-| Save | On the map and after a chapter with the game's own screen. The Save button below the picture works at any line of text too. The map also saves by itself, and the first map of each chapter has its own save |
+| Earlier lines of the scene | Page Up, the up arrow, wheel up, or TEXT LOG in the pause menu; Escape or a click closes it |
+| Hide the text to see the picture | H, or HIDE TEXT in the pause menu; the next click brings it back |
+| Fast-forward | Hold Ctrl, or FAST FORWARD in the pause menu; a click ends it |
+| Auto, skip scene, language, full screen | In the pause menu. While auto or fast-forward is on, a lit plate in the corner says so; pressing it ends that |
+| Save | On the map and after a chapter with the game's own screen. SAVE in the pause menu opens the same screen, and works at any line of text too, but not in the prologue, which plays by itself. The map also saves by itself, and the first map of each chapter has its own save |
 
 Saves and settings stay in this browser, under this address. Clearing the browser's site data deletes them. Saves from the first version of this player still load.
 
 The scenario chart and the picture album fill up as you play. They are written with every save, so after an ending the game asks whether to save them, as the original does.
+
+## The pause menu
+
+While it is open the story stands still: text, pictures, voices, sound effects and videos go on from where they were. The music plays on, as it does behind the game's own SYSTEM MENU. Saving, loading and options open the game's own screens. A line still being written is finished first, so that it can be saved.
 
 ## What is original and what is rebuilt
 
 - **Runs from the disc's data:** the whole script, pictures, sprite animations, voices, sound effects, music with its loop points, and videos (converted to MP4).
 - **Rebuilt from the game program, with its positions, speeds and sounds:** title with its moving sea, mode menu, Extra menu (scenario chart and picture album), story map, list of places, move counter, relationship gauges, chapter result, options, the save and load row, question boxes, choice boxes, the history of earlier lines and hiding the message window. The starting volumes are the game's own.
 - **Lettering** in dialogue, choices and history uses [Inter Medium](fonts/Inter-OFL.txt) for Latin text and [Noto Sans JP Medium](fonts/NotoSansJP-OFL.txt) for Japanese. Both are bundled in `fonts/` for offline play. The player draws the letters at 640 × 448 and scales them with the scene. Dialogue and history remain selectable. The Japanese subset covers the characters in `assets/letters.ttf`, the original typeface still used for system text.
-- **New, not from the game:** the button bar with Auto and its own save, load and options windows, the autosave and start-of-chapter slots 20 and 21 in the load row, and the English translation with its redrawn lettering. English letters are a little smaller than the Japanese ones and stand on four lines instead of three, and letters appear twice as fast, because English needs more of them.
+- **New, not from the game:** the pause menu, drawn and laid out like the game's SYSTEM MENU, with auto, full screen and the two plates in the corner; the autosave and start-of-chapter slots 20 and 21 in the load row; and the English and Spanish translations, with redrawn English lettering. Their letters are a little smaller than the Japanese ones and stand on four lines instead of three, and they appear twice as fast, because both languages need more of them. Question boxes and saves use Inter in Spanish, because the game's own letters have no accents.
 - **Left out on purpose:** the memory card checks and their messages, which have no meaning in a browser.
 - **Slightly different:** the history also works in the tutorial and prologue, where the original switches it off.
 - **On the disc but never used by the finished game, so not here either:** 32 videos, the place information pictures, an older save screen, an older chart, and the developers' test menu.
@@ -46,8 +57,9 @@ The scenario chart and the picture album fill up as you play. They are written w
 ## Files
 
 - `js/vm.js` runs the compiled script `data/SOE.G2`; `js/game.js` answers its commands.
-- `js/stage.js` and `js/art.js` draw the picture, `js/messages.js` and `js/story-text.js` the text, `js/console.js` the map, gauges, result and chart, `js/screens.js` the menus, `js/sound.js` and `js/adx.js` the sound.
+- `js/stage.js` and `js/art.js` draw the picture, `js/messages.js` and `js/story-text.js` the text, `js/console.js` the map, gauges, result and chart, `js/screens.js` the menus, `js/sound.js` and `js/adx.js` the sound. `js/clock.js` is the story's time, which the pause menu stops.
 - `tools/build_data.py`, `tools/convert_movies.sh` and `tools/make_font.py` made the tables, `assets/movie` and `assets/letters.ttf` from `data_bin`. `tools/program_tables.py` read `data/map.json` and `data/chart.json` from the game program, `disc/SLPM_665.69`. `data/places.json`, the English place names, was written by hand.
 - `data/en.json` is the translation, stored by each text's place in the script, so the script itself is unchanged. Without this file the player runs in Japanese. To change a line, edit `data_bin/translation/en/NN.tsv` (one file per chapter) and run `python3 data_bin/translation/build_en.py`, which first checks that no text is missing, that each one fits its window, and that common names are spelled one way. Names, terms and style are in `data_bin/translation/guide.md`.
-- `assets/images/en` and `assets/movie/en` hold the pictures and videos with English lettering, under the same names as the originals, which stay untouched. `tools/english_art.py` draws the menus, signs, cards and tutorial, `tools/english_scenes.py` the writing inside story pictures, `tools/english_logo.py` the logo, `tools/english_movies.py` the cards in the videos and `tools/english_credits.py` the ending credits. Their words are in `data_bin/translation/art*.json`. They need macOS for its fonts, Python with Pillow, numpy and scipy, and ffmpeg for the videos. The logo in the opening takes two steps: `english_logo.py` writes its frames to `assets/movie/en/logo_op`, then `english_movies.py` with `EVA_OP` lays them into the video; the folder can go afterwards. Run `build_en.py` after them: it lists the files in `data/en.json`, and the player shows the original for anything not listed.
+- `data/es.json` is the Spanish translation, made the same way from `data_bin/translation/es/NN.tsv` by `python3 data_bin/translation/build_es.py`. Its own rules, such as who says tú and who says usted, are in `guide_es.md` there. `side_es.py` writes `side_es/NN.txt`, with Japanese, English and Spanish under each other. Without this file the pause menu leaves Spanish out.
+- `assets/images/en` and `assets/movie/en` hold the pictures and videos with English lettering, under the same names as the originals, which stay untouched. `tools/english_art.py` draws the menus, signs, cards and tutorial, and the plates of the pause menu (`assets/images/PAUSE_*.png`; `python3 web/tools/english_art.py data_bin web pause` draws only those), `tools/english_scenes.py` the writing inside story pictures, `tools/english_logo.py` the logo, `tools/english_movies.py` the cards in the videos and `tools/english_credits.py` the ending credits. Their words are in `data_bin/translation/art*.json`. They need macOS for its fonts, Python with Pillow, numpy and scipy, and ffmpeg for the videos. The logo in the opening takes two steps: `english_logo.py` writes its frames to `assets/movie/en/logo_op`, then `english_movies.py` with `EVA_OP` lays them into the video; the folder can go afterwards. Run `build_en.py` after them: it lists the files in `data/en.json`, and the player shows the original for anything not listed.
 - `test/headless.mjs` plays the script without a browser; `test/adx.mjs` compares the sound decoder with ffmpeg; `test/soak.js` plays the whole game by itself in the browser.
