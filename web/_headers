@@ -1,4 +1,4 @@
-# How long a browser keeps each file before asking Cloudflare Pages again (README.md, "Putting it on Cloudflare"). Pages reads this file and
+# How long a browser keeps each file before asking Cloudflare Pages again (docs/maintenance.md, "Cloudflare Pages"). Pages reads this file and
 # does not serve it. Every rule that matches a file applies, in this order, and two Cache-Control values would be joined into one garbled
 # header, so each narrower rule first takes off what the broader one set ("! Cache-Control") and then sets its own.
 # Nothing here matches the page, the styles, the code (js/), the data (data/) or the fonts: those must change together, and a module kept
