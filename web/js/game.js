@@ -118,7 +118,7 @@ class Game {
       { name: 'RESUME' }, { name: this.auto ? 'STOP AUTO' : 'START AUTO', go: () => this.setAuto(!this.auto) }, { name: 'FAST FORWARD', go: () => this.setFast(true) }, { name: 'SKIP SCENE', off: this.skipTo === null, go: () => this.skipScene() },
       { name: 'TEXT LOG', stay: () => overlay.history() }, { name: 'HIDE TEXT', off: !this.messages.shown, go: () => this.hideText(true) },
       { name: 'SAVE', off: !moment, stay: () => overlay.row(true, moment) }, { name: 'LOAD', stay: () => overlay.row(false) }, { name: 'OPTION', stay: () => overlay.settings() },
-      ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.remember(); } }] : []),
+      ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.settings.languageChosen = true; this.remember(); } }] : []),
       ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
       { name: 'OPENING MOVIE', stay: () => overlay.film(this.video('EVA_OP'), 'Opening movie') },
       { name: 'BACK TO TITLE', ask: 'title', stay: () => this.toTitle() },
@@ -305,10 +305,10 @@ const begin = $('begin');
 try {
   const [script, table, images, voices, map, places, album, chart, en, es] = await data;
   const languages = TONGUES.map(([t]) => t).filter(t => t === 'ja' || { en, es }[t]), wished = $('intro').lang; // the main page's: the one chosen last, or the browser's (index.html)
-  ready(languages, languages.includes(wished) ? wished : languages[0], language => write('settings', { ...read('settings', {}), language }));
+  ready(languages, languages.includes(wished) ? wished : languages[0], language => write('settings', { ...read('settings', {}), language, languageChosen: true }));
   begin.onclick = () => {
     if (phone) fullScreen(); // first, while the browser still counts this as the tap; not waited for, as some browsers never answer
-    write('settings', { ...read('settings', {}), language: $('intro').lang }); // the story starts in the main page's language, even one only guessed
+    write('settings', { ...read('settings', {}), language: $('intro').lang }); // the story starts in the main page's language, even one only guessed, which stays a guess (index.html)
     $('intro').remove(); $('stage').inert = false; const game = window.game = new Game({ script, table, images, voices, map, places, album, chart, translations: { en, es } }); const fromKeys = new Set(); $('next').focus({ preventScroll: true });
     $('next').onclick = () => { if (game.fast) game.setFast(false); game.next(); };
     $('text').onclick = () => { if (getSelection().isCollapsed) $('next').click(); }; $('movie').onclick = () => game.next();

@@ -186,10 +186,12 @@
     </section>
   </div>
   <script>
-    // The main page opens in the language chosen last, or else in the browser's own: picked here, before it is first drawn. js/front.js switches it.
+    // The main page opens in the language the player chose (with its language button or the pause menu's), or else in the browser's own, which
+    // follows the device's: picked here, before it is first drawn. A language only guessed is saved too, when Play is pressed, but without
+    // languageChosen, so the next visit guesses again. js/front.js switches it.
     { const intro = document.getElementById('intro'), pictures = intro.querySelectorAll('img[data-es]'), known = ['en', 'es', 'ja']; let chosen;
       for (const img of pictures) img.dataset.en = img.getAttribute('src'); // each picture's English, beside its Spanish and Japanese
-      try { chosen = JSON.parse(localStorage.getItem('soe.settings')).language; } catch { /* none chosen yet */ }
+      try { const saved = JSON.parse(localStorage.getItem('soe.settings')); if (saved.languageChosen) chosen = saved.language; } catch { /* nothing saved yet */ }
       if (!known.includes(chosen)) chosen = (navigator.languages ?? []).map(l => l.slice(0, 2).toLowerCase()).find(l => known.includes(l)) ?? 'en';
       if (chosen !== 'en') { intro.lang = chosen; for (const img of pictures) img.src = img.dataset[chosen]; } }
   </script>
