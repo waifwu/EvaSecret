@@ -110,7 +110,7 @@ def system():
         W,F,plate=menu_plates(lit)
         for i,text in enumerate(T['system menu']): menu_words(F[i],plate,text,lit); done(W[i],'CS_MENU',4*lit+i)
 # The pause menu is not in the game. Its plates are those of the system menu, its title is made like "NEW GAME" and "EXTRA MODE". js/screens.js lists the same names in the same order.
-PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING']
+PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE']
 @family
 def pause():
     """PAUSE_00 is the title; then each name has a plain plate and a lit one."""

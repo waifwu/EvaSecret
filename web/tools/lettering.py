@@ -13,12 +13,13 @@ FACES={ # chosen by laying them over the Latin letters in the game's art
  'narrow':('/System/Library/Fonts/HelveticaNeue.ttc',4,0),      # "SYSTEM MENU"
  'title':(SUP+'Arial Bold.ttf',0,0),                           # "NEW GAME" and "EXTRA MODE"
 }
+PLAIN=ImageFont.Layout.BASIC  # Pillow's other way of spacing letters, used where it finds one more library, gives slightly different widths
 _fonts={}
 def face(name,cap):
     """The font whose capitals are `cap` pixels high once reduced."""
     k=(name,cap)
     if k not in _fonts:
-        path,i,_=FACES[name]; t=ImageFont.truetype(path,1000,index=i); b=t.getbbox('H',anchor='ls'); _fonts[k]=ImageFont.truetype(path,max(1,round(1000*cap*SS/-b[1])),index=i)
+        path,i,_=FACES[name]; t=ImageFont.truetype(path,1000,index=i,layout_engine=PLAIN); b=t.getbbox('H',anchor='ls'); _fonts[k]=ImageFont.truetype(path,max(1,round(1000*cap*SS/-b[1])),index=i,layout_engine=PLAIN)
     return _fonts[k]
 def measure(text,name,cap,squeeze=1,track=0):
     f=face(name,cap); return (f.getlength(text)/SS+track*(len(text)-1))*squeeze

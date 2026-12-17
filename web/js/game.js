@@ -61,9 +61,15 @@ class Game {
   // While the story runs by itself, a lit plate in the corner says so; pressing it ends that.
   showMode() { const b = $('mode'), name = this.fast ? 'FAST FORWARD' : 'AUTO'; b.hidden = !this.fast && !this.auto; b.firstChild.src = `assets/images/${PAUSE.f[plate(name, 1)][0]}`; b.ariaLabel = this.fast ? 'Stop fast-forward' : 'Stop auto'; }
   resume() { this.autoTimer?.(); }
+  // The story's text has started after another screen: the way into the pause menu shows itself in the corner for 3 seconds. `telling` lasts until the next screen.
+  tell() {
+    if (this.telling) return; this.telling = true; const { classList } = $('corner'); classList.add('telling', 'awake'); clearTimeout(this.asleep); this.asleep = setTimeout(() => classList.remove('awake'), 3000);
+  }
+  hush() { this.telling = false; clearTimeout(this.asleep); $('corner').classList.remove('telling', 'awake'); }
   // A line is on screen: wait for a click, or in auto mode for the voice plus time to read.
   async pause() {
-    const w = this.messages.window, [, , x, y] = w.prompt, text = w.runs.map(r => r.text).join(''); this.stage.prompt = { x, y, reel: null }; if (this.hiding) this.hideText(true);
+    const w = this.messages.window, [, , x, y] = w.prompt, text = w.runs.map(r => r.text).join(''); if (text && this.messages.shown) this.tell(); // a loaded game starts here, with its line already written
+    this.stage.prompt = { x, y, reel: null }; if (this.hiding) this.hideText(true);
     const prompt = this.stage.prompt; this.art.load('W_MWAIT').then(s => { prompt.reel = new Reel(s, 0); });
     await this.wait(done => {
       let stop; this.autoTimer = () => { stop?.(); if (this.auto) this.sound.ended('voice').then(() => { stop?.(); stop = after(600 + 45 * text.length, () => this.auto && !this.messages.away && !document.querySelector('dialog[open]') && done()); }); }; this.autoTimer();
@@ -93,6 +99,7 @@ class Game {
       { name: 'SAVE', off: !moment, stay: () => overlay.row(true, moment) }, { name: 'LOAD', stay: () => overlay.row(false) }, { name: 'OPTION', stay: () => overlay.settings() },
       ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.remember(); } }] : []),
       ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
+      { name: 'OPENING MOVIE', stay: () => overlay.film(this.video('EVA_OP'), 'Opening movie') },
       { name: 'BACK TO TITLE', ask: 'title', stay: () => this.toTitle() },
     ];
   }
@@ -111,7 +118,7 @@ class Game {
   fresh(label) { const gated = work => (this.gate ? this.gate.then(work) : work()), vm = new VM(this.script, this.vars, { text: s => gated(() => this.text(s)), command: (id, raw) => gated(() => this.command(id, raw)) }); if (label) vm.goto(label); return vm; }
   // Every stop starts a new era. Screens and saves that were still loading pictures then must not appear any more.
   async current(job) { const { era } = this, x = await job; return era === this.era ? x : never(); }
-  halt() { this.unpause(true); if (this.messages.away) this.hideText(false); this.hiding = false; this.era++; if (this.vm) this.vm.stopped = true; for (const w of this.waits) { w.over = true; w.stop?.(); } this.waits.clear(); this.safe = null; this.setFast(false); $('screens').replaceChildren(); this.setSkip(null); this.items = []; }
+  halt() { this.hush(); this.unpause(true); if (this.messages.away) this.hideText(false); this.hiding = false; this.era++; if (this.vm) this.vm.stopped = true; for (const w of this.waits) { w.over = true; w.stop?.(); } this.waits.clear(); this.safe = null; this.setFast(false); $('screens').replaceChildren(); this.setSkip(null); this.items = []; }
   toTitle() { this.halt(); this.sound.silence(); this.stage.clear(); this.messages.windows.forEach(w => this.messages.clear(w)); this.messages.turn(false); this.start(this.fresh('TitleStart')); }
   setSkip(at) { this.skipTo = at; }
   skipScene() { if (this.skipTo === null) return; const at = this.skipTo; this.setSkip(null); this.stage.console.gauges.close(0.025); this.sound.stop('voice'); this.vm.jump(at); for (const w of [...this.waits]) w.done(); }
@@ -138,6 +145,7 @@ class Game {
   // ---- What the script asks for.
   text(text) {
     const s = this.translate(text), from = { at: this.vm.at, raw: text }; if (!s) { this.messages.put(s, from); return; } // the translation of a line in several pieces is all in the first
+    this.tell();
     if (this.fast) { this.messages.print(s, 0, () => {}, from); return this.sleep(12); }
     return this.wait(done => this.messages.print(s, this.settings.speed * TICK / (this.translation ? 2 : 1), done, from), { click: true, line: true });
   }
@@ -264,9 +272,10 @@ class Game {
       case 222: if (this.saving === 0) this.readSystem(); else if (this.saving === 1) this.writeSystem(); else await screens.row(this.saving === 3); this.result(0); return;
     }
   }
+  video(name) { return `assets/movie/${this.translation && this.translations.en?.movies.includes(name) ? 'en/' : ''}${name}.mp4`; }
   async movie(file) {
     const name = Art.key(file), v = $('movie'), [x, y, w, h] = this.rect ?? [0, 0, 640, 448]; for (const [k, n] of Object.entries({ x, y, w, h })) v.style.setProperty(`--${k}`, n);
-    v.src = `assets/movie/${this.translation && this.translations.en?.movies.includes(name) ? 'en/' : ''}${name}.mp4`; v.volume = this.sound.level.music ** 2; v.hidden = false;
+    v.src = this.video(name); v.volume = this.sound.level.music ** 2; v.hidden = false;
     await this.wait(done => { v.onended = done; v.onerror = () => { console.warn(`Movie ${name} could not be played`); done(); }; v.play().catch(e => { if (e.name !== 'AbortError') { console.warn(e.message); done(); } }); return () => { v.onended = v.onerror = null; v.pause(); v.hidden = true; v.removeAttribute('src'); v.load(); }; }, { click: true });
   }
 }
@@ -284,9 +293,8 @@ try {
     $('next').onclick = () => { if (game.fast) game.setFast(false); game.next(); };
     $('text').onclick = () => { if (getSelection().isCollapsed) $('next').click(); }; $('movie').onclick = () => game.next();
     $('problem-title').onclick = () => game.toTitle(); document.onfullscreenchange = () => game.overlay.again?.();
-    // The corner: the way into the pause menu shows itself while the pointer moves. A press there leaves the keyboard with the story.
-    const corner = $('corner'); let asleep; corner.onmousedown = e => e.preventDefault(); $('menu').onclick = () => game.pauseMenu(); $('mode').onclick = () => { if (game.fast) game.setFast(false); else game.setAuto(false); };
-    const wake = e => { if (e.pointerType === 'mouse' && !e.movementX && !e.movementY) return; corner.classList.add('awake'); clearTimeout(asleep); asleep = setTimeout(() => corner.classList.remove('awake'), 2500); }; addEventListener('pointermove', wake); addEventListener('pointerdown', wake);
+    // The corner. A press there leaves the keyboard with the story.
+    $('corner').onmousedown = e => e.preventDefault(); $('menu').onclick = () => game.pauseMenu(); $('mode').onclick = () => { if (game.fast) game.setFast(false); else game.setAuto(false); };
     const plain = e => !e.ctrlKey && !e.metaKey && !e.altKey, reading = e => game.stage.prompt && !game.paused && !document.querySelector('.screen, dialog[open]') && plain(e);
     $('stage').addEventListener('wheel', e => { if (e.deltaY < -20 && reading(e)) game.screens.history(); }, { passive: true });
     addEventListener('keydown', e => {

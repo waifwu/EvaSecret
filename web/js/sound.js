@@ -13,7 +13,7 @@ export class Sound {
     this.worker.onmessage = ({ data }) => { const job = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? job.reject(new Error(data.error)) : job.resolve(data.sound); };
   }
   volume(kind, level) { this.level[kind] = level; for (const k of kind === 'effects' ? ['effects', 'menu'] : [kind]) this.bus[k].gain.value = level * level; } // squared, so equal steps sound equal
-  hold(on) { (on ? this.scene.suspend() : this.scene.resume()).catch(e => console.warn(e.message)); }
+  hold(on, part = 'scene') { (on ? this[part].suspend() : this[part].resume()).catch(e => console.warn(e.message)); }
   clip(path) {
     let c = this.clips.get(path); if (c) { this.clips.delete(path); this.clips.set(path, c); return c; }
     c = (async () => {

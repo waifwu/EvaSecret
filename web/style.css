@@ -51,6 +51,7 @@ button:disabled { cursor: default; }
 .screen > div { position: absolute; inset: 0; }
 .screen img, .screen canvas, .screen video { display: block; pointer-events: none; }
 .screen video { object-fit: fill; }
+.screen .film { background: #000; }
 .screen button { padding: 0; border: 0; background: none; }
 .art > * { width: 100%; height: 100%; }
 .art .selected, .art.lit .normal { display: none; }
@@ -69,7 +70,10 @@ button:disabled { cursor: default; }
 #corner img { display: block; width: 100%; height: 100%; }
 #menu { --x: 538; --y: 11; transition: opacity 133ms linear; }
 #mode { --x: 548; --y: 28; }
-#corner:not(.awake) #menu:not(:hover, :focus-visible) { opacity: 0; pointer-events: none; }
+/* PAUSE shows for a moment when the story's text starts. After that its place stays live, out of sight until pointed at, as fingers have no other way in. Other screens do without it. */
+#corner:not(.awake) #menu:not(:focus-visible) { opacity: 0; }
+@media (hover: hover) { #corner:not(.awake) #menu:not(:focus-visible):hover { opacity: 1; } }
+#corner:not(.telling) #menu, #stage:has(.screen, #movie:not([hidden])) #menu { display: none; }
 #menu:is(:hover, :focus-visible) .normal, #menu:not(:hover, :focus-visible) .selected { display: none; }
 #menu:is(:hover, :focus-visible) .selected { display: block; }
 #mode:is(:hover, :focus-visible) { filter: brightness(1.25); }

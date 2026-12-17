@@ -28,7 +28,7 @@ class Cards extends Part {
     const { vars } = this, info = vars.table2('cardValInfo'), images = vars.table2('CARD_IMAGE'), deck = Array.from({ length: 10 }, (_, i) => vars.get('$view_card_deck', i)).filter(c => c > 0 && !(c & 0x8000));
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } // the original deals them in random order
     const files = deck.map(c => images[info[c * 6 + 4]]); await this.art('CS_00', 'CS_01', 'CS_G1', 'CS_MENU', 'PLCXXX'); const plates = await this.load(files);
-    const dealt = deck.map((card, i) => ({ card, kind: info[card * 6], file: files[i], frame: plates[i].frames[0], y: 182, on: true })), kept = first || this.over ? [] : this.list, { at } = this;
+    const dealt = deck.map((card, i) => ({ card, kind: info[card * 6], file: files[i], get frame() { return plates[i].frames[0]; }, y: 182, on: true })), kept = first || this.over ? [] : this.list, { at } = this;
     this.reset(); this.list = kept.length ? kept : dealt;
     const chapter = vars.get('$chapter'), signal = vars.table2('SIGNAL_TBL'), s = chapter * 20 + Math.max(0, Math.min((vars.get('$scc') - 1) * 2, 18));
     Object.assign(this, { shown: true, back: new Reel(this.S.CS_01, 0), chapter: vars.table2('CHAPTER_DATA')[chapter * 10 + 8], route: Math.min(vars.get('$rootNo'), 2), left: Math.max(0, Math.min(19, vars.get('$te'))), low: [signal[s], signal[s + 1]], at: kept.length ? at : this.middle });

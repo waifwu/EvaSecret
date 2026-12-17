@@ -28,7 +28,7 @@ The pause menu has a plate for the next language: SPANISH TEXT, then JAPANESE TE
 | Action | How |
 | --- | --- |
 | Next line, finish the current line | Click, tap, Enter or Space |
-| Pause menu | Escape or P, or the PAUSE plate that appears in the corner when the pointer moves. On the map, and in screens that Escape closes, use P or the plate |
+| Pause menu | Escape or P. On the map, and in screens that Escape closes, use P. A PAUSE plate shows in the top right corner for 3 seconds when the story's text starts; while there is text, a click or tap on that place works after that too |
 | Menus and the map | Arrow keys and Enter, or the mouse; the wheel turns the list of places and the row of saves |
 | System menu on the map | Escape, or click SYSTEM MENU |
 | Album pages | Page Up and Page Down, or the buttons in the picture |
@@ -44,7 +44,7 @@ The scenario chart and the picture album fill up as you play. They are written w
 
 ## The pause menu
 
-While it is open the story stands still: text, pictures, voices, sound effects and videos go on from where they were. The music plays on, as it does behind the game's own SYSTEM MENU. Saving, loading and options open the game's own screens. A line still being written is finished first, so that it can be saved.
+While it is open the story stands still: text, pictures, voices, sound effects and videos go on from where they were. The music plays on, as it does behind the game's own SYSTEM MENU. Saving, loading and options open the game's own screens. A line still being written is finished first, so that it can be saved. OPENING MOVIE plays the opening and then comes back to the menu; a click, Enter or Escape ends it early. Up and down go through the plates, left and right change between the two ladders.
 
 ## What is original and what is rebuilt
 

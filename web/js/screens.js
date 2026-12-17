@@ -25,7 +25,7 @@ const ROWS = [
   { kind: 'speed', label: 'Text speed', steps: [4, 2, 0], y: 269, art: [4, 2, 5], names: ['slow', 'normal', 'fast'] },
 ];
 // The plates of the pause menu, in the order tools/english_art.py draws them: number 0 is the title, then every plate has a plain picture and a lit one.
-const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING'];
+const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING', 'OPENING MOVIE'];
 export const PAUSE = { f: [[132, 56], ...PLATES.flatMap(() => [[144, 32], [144, 32]])].map(([w, h], i) => [`PAUSE_${String(i).padStart(2, '0')}.png`, w, h, 0, 0]) };
 export const plate = (name, lit) => 1 + 2 * PLATES.indexOf(name) + lit;
 
@@ -41,7 +41,7 @@ export class Screens {
   // without `move` the arrows step through the buttons. `fade` is how long the screen takes to appear and to go, in ms.
   ask(node, run, options = {}) {
     if (!this.over && this.game.paused) return this.game.gate.then(() => this.ask(node, run, options)); // nothing new opens under the pause menu
-    const { move, back, fade = [0, 0] } = options;
+    const { move, back, fade = [0, 0] } = options; if (!this.over && !node.matches('.choices')) this.game.hush(); // a choice is part of the story
     let answer; const screen = el('div', { className: 'screen' }); screen.append(node); this.root.replaceChildren(screen); this.handlers = [{ move, back }];
     const keys = e => {
       if (this.covered || screen.inert || node.inert || e.ctrlKey || e.metaKey || e.altKey) return; const dir = KEYS[e.key], top = this.handlers.at(-1);
@@ -108,18 +108,34 @@ export class Screens {
   }
 
   // The pause menu. The game has none: this is its SYSTEM MENU with more plates, each 16 to the right of the last one and 27 below it, as there.
-  // For fingers and small windows the plates are larger and stand in two columns. `items` are { name, off, ask }; answers { at, item }.
+  // They stand in two ladders: the first six, for the story, and the rest. For fingers and small windows the plates are larger, and the second ladder starts beside the title.
+  // `items` are { name, off, ask }; answers { at, item }.
   async pause(items, at) {
     const [art] = await this.load('PAUSE'), node = el('div', { role: 'dialog', ariaModal: 'true', ariaLabel: 'Pause menu' }), big = matchMedia('(pointer: coarse)').matches || this.root.clientWidth < 560; this.lit = null;
-    const spot = i => (big ? [56 + 12 * (i % 6) + 262 * Math.floor(i / 6), 88 + 58 * (i % 6)] : [250 + 16 * i, 248 + Math.round(27 * (i - items.length / 2))]);
+    const side = i => (i < 6 ? 0 : 1), step = i => i - 6 * side(i), spot = i => (big ? [44 + 12 * step(i) + 262 * side(i), 88 + 58 * (step(i) - side(i))] : [92 + 16 * step(i) + 216 * side(i), 112 + 27 * step(i)]);
     return this.ask(node, done => {
       const buttons = items.map((item, i) => {
         const { name, off, ask } = item, pick = async () => { if (!ask || !(await this.box(ask, node))) done({ at: i, item }); }, [x, y] = spot(i);
         const b = this.button(art, plate(name, 0), plate(name, 1), x, y, name[0] + name.slice(1).toLowerCase(), pick, i ? 2 : 3); b.disabled = !!off; return big ? place(b, x, y, 230, 51) : b;
       });
       node.append(this.image(art, 0, big ? 24 : 40, big ? 18 : 28), ...buttons); (buttons[at].disabled ? buttons[0] : buttons[at]).focus({ preventScroll: true });
+      // Up and down go through both ladders, left and right across to the nearest step of the other one.
+      this.handlers[0].move = dir => {
+        const live = buttons.filter(b => !b.disabled), from = buttons.indexOf(document.activeElement), i = live.indexOf(document.activeElement); if (i < 0) { live[0].focus(); return; }
+        if (dir === 'left' || dir === 'right') { const far = b => Math.abs(step(buttons.indexOf(b)) - step(from)), over = live.filter(b => side(buttons.indexOf(b)) !== side(from)).sort((a, b) => far(a) - far(b)); over[0]?.focus(); return; }
+        live[(i + (dir === 'up' || dir === 'before' ? -1 : 1) + live.length) % live.length].focus();
+      };
       this.leave = () => { if (!buttons[0].inert) buttons[0].click(); }; this.handlers[0].back = this.leave; this.again = () => done({ at });
     }).then(answer => { this.leave = this.again = null; return answer; });
+  }
+
+  // A video watched from the pause menu, until it ends or the player has seen enough. The menu's music waits meanwhile.
+  film(src, label) {
+    const { sound } = this.game, v = place(el('video', { src, playsInline: true, volume: sound.level.music ** 2 }), 0, 0, 640, 448), node = el('div', { className: 'film' }, v); sound.hold(true, 'steady');
+    return this.ask(node, done => {
+      const shut = () => done(), fail = e => { if (e.name !== 'AbortError') { console.warn(`The video ${src} could not be played`); shut(); } }, cover = this.zone(0, 0, 640, 448, `${label}. Close`, shut, () => {});
+      this.handlers[0].back = shut; this.handlers[0].move = () => {}; v.onended = shut; v.onerror = fail; node.append(cover); cover.focus({ preventScroll: true }); v.play().catch(fail);
+    }).finally(() => { v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); sound.hold(false, 'steady'); });
   }
 
   // The chapter result. Its art is on the stage, under the story map.
