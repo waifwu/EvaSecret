@@ -1,8 +1,12 @@
 # Secret of Evangelion in the browser
 
-A web player that runs the game's own script with its original pictures, voices, music and videos.
+[Play Secret of Evangelion](https://secret.ayanami.date/) in English, Spanish or Japanese.
 
-## Play
+This browser player runs the game's own script with its original pictures, voices, music and videos.
+
+## Play locally
+
+The repository contains the player and tools. To play locally, you also need the game files in `web/assets/` and `web/data/`. Once you have them, run this command from the repository root with Node.js installed.
 
 ```bash
 node web/serve.mjs
@@ -14,7 +18,7 @@ The page opens on a main page with four buttons: PLAY, ABOUT, DOWNLOADS and OTHE
 
 On a phone PLAY also goes to full screen and turns the screen to landscape; WINDOW in the pause menu leaves both. A swipe down opens the pause menu; the page no longer reloads when pulled down. An iPhone allows a page neither, so there the game lies on its side while the phone is upright.
 
-The `assets` and `data` folders hold copyrighted game files taken from your own disc, and `data` also holds the English and Spanish text. Never commit them; `.gitignore` keeps them out of git. Putting the site on Cloudflare (below) makes them public.
+The `web/assets/` and `web/data/` folders hold copyrighted game files taken from your own disc. The English and Spanish text also lives in `web/data/`. Keep both folders out of Git as configured in [`.gitignore`](.gitignore). Deploying the site to Cloudflare makes those files public.
 
 ## Language
 
@@ -54,7 +58,7 @@ While it is open the story stands still: text, pictures, voices, sound effects a
 
 - **Runs from the disc's data:** the whole script, pictures, sprite animations, voices, sound effects, music with its loop points, and videos (converted to MP4).
 - **Rebuilt from the game program, with its positions, speeds and sounds:** title with its moving sea, mode menu, Extra menu (scenario chart and picture album), story map, list of places, move counter, relationship gauges, chapter result, options, the save and load row, question boxes, choice boxes, the history of earlier lines and hiding the message window. The starting volumes are the game's own.
-- **Lettering** in dialogue, choices, history, question boxes, saves and the main page uses [Inter Medium](fonts/Inter-OFL.txt) for Latin text and [Noto Sans JP Medium](fonts/NotoSansJP-OFL.txt) for Japanese. Both are bundled in `fonts/` for offline play. The player draws the letters at 640 × 448 and scales them with the scene. Dialogue and history remain selectable. The Japanese subset covers the characters in `assets/letters.ttf`, the game's original typeface, which the player no longer uses, and those of the main page's Japanese. After changing that text, cut it again with fontTools installed: `python3 web/tools/japanese_font.py data_bin/fonts/NotoSansJP-VariableFont_wght.ttf`. That is the variable font from Google Fonts it was cut from; the same font gives the same file.
+- **Lettering** in dialogue, choices, history, question boxes, saves and the main page uses [Inter Medium](web/fonts/Inter-OFL.txt) for Latin text and [Noto Sans JP Medium](web/fonts/NotoSansJP-OFL.txt) for Japanese. Both are bundled in `web/fonts/` for offline play. The player draws the letters at 640 × 448 and scales them with the scene. Dialogue and history remain selectable. The Japanese subset covers the characters in `web/assets/letters.ttf`, the game's original typeface, which the player no longer uses, and those of the main page's Japanese. After changing that text, cut it again with fontTools installed: `python3 web/tools/japanese_font.py data_bin/fonts/NotoSansJP-VariableFont_wght.ttf`. That is the variable font from Google Fonts it was cut from; the same font gives the same file.
 - **New, not from the game:** the main page, laid out like the game's NEW GAME menu, with its background, ruler and question box; the pause menu, drawn and laid out like the game's SYSTEM MENU, with auto, full screen and the two plates in the corner; the autosave and start-of-chapter slots 20 and 21 in the load row; and the English and Spanish translations, with redrawn English lettering and Spanish lettering in the menus. Their letters are a little smaller than the Japanese ones and stand on four lines instead of three, and they appear twice as fast, because both languages need more of them.
 - **Left out on purpose:** the memory card checks and their messages, which have no meaning in a browser.
 - **Slightly different:** the history also works in the tutorial and prologue, where the original switches it off.
@@ -77,7 +81,7 @@ The pictures come in later because the data now starts sooner and shares the lin
 
 ## Loading ahead
 
-What the story will show and play next loads while you read ([js/lookahead.js](js/lookahead.js), [js/prefetch.js](js/prefetch.js)).
+What the story will show and play next loads while you read ([lookahead.js](web/js/lookahead.js), [prefetch.js](web/js/prefetch.js)).
 
 - **Looking ahead.** The game's own script runs on from where the story stands, on a copy of its variables, and notes the pictures, voices, effects and music its commands name, and the pictures of the menus and map screens it opens, without showing or playing anything. It goes 600 commands and lines ahead. Where you decide (a story choice, a place on the map, New game or Continue on the title, the mode menu, a question) it follows every answer.
 - **Loading.** The nearest 12 pictures, 4 voices, 3 effects and 2 pieces of music load two at a time through the player's own loaders, so the scene finds them decoded in the caches it reads. Music already playing is left out, and so are voices during fast-forward, which plays none. Videos are not loaded ahead: the video element streams them.
@@ -91,7 +95,7 @@ Measured:
 
 ## Putting it on Cloudflare
 
-The site is static: every file goes up as it is, and nothing runs on Cloudflare but its file serving, as with the other two games' sites. [wrangler.toml](../wrangler.toml) names the folder and the Pages project, `evasecret`. From the repository's top folder, with a Cloudflare account (Wrangler is fetched by `npx` the first time, and asks you to sign in):
+Cloudflare Pages serves the files in `web/` directly. [wrangler.toml](wrangler.toml) sets the output folder and the Pages project, `evasecret`. To deploy from the repository root, sign in to Cloudflare when Wrangler prompts you.
 
 ```bash
 npx wrangler pages deploy web --project-name evasecret
@@ -101,7 +105,7 @@ Before each deploy, run `node web/test/names.mjs`: it checks, capitals included,
 
 The first time, it offers to create the project and asks for its production branch: give `main`. The site is then at `https://evasecret.pages.dev`, or under a slightly different name if that one is taken. Use Wrangler rather than the dashboard, whose drag-and-drop upload takes at most 1,000 files; the site has about 10,000.
 
-- **It is public.** It holds the game's pictures, voices, music, movies and script, and the English and Spanish text. Once it is up, anyone with the address can open it and fetch them. Cloudflare Access can put a sign-in in front of it from the dashboard. The tools, the tests and this README go up too; they are on GitHub already.
+- **It is public.** Anyone with the address can fetch the game's pictures, voices, music, movies, script and translated text. The tools and tests under `web/` are public too. You can require a sign-in through Cloudflare Access.
 - **Movies.** Safari, and so every browser on an iPhone, plays a video only from a server that answers a request for part of the file with just that part. The site's own domain, `secret.ayanami.date`, does: Cloudflare's cache in front of it cuts the file. The `evasecret.pages.dev` address has no such cache and sends the whole file every time, as `ayanami.date`'s own `pages.dev` address does too (checked 2026-12-17), so give players the domain. A Worker's static assets also send the whole file. Sounds are fetched whole either way.
 - **Not found.** `404.html` makes Pages answer an address it has no file for with a 404, as `serve.mjs` does. Without it Pages would take the site for a single-page app and send `index.html` instead, which the player would read as the missing file.
 - **Branches.** Wrangler reads the branch from git. A deploy from any branch but `main` makes a preview at `<branch>.evasecret.pages.dev` and leaves the site as it was.
@@ -111,6 +115,8 @@ The first time, it offers to create the project and asks for its production bran
 - **On a domain of your own** (`secret.ayanami.date` already sends every rule as written), keep the zone's Browser Cache TTL (Caching → Configuration) at Respect Existing Headers. Otherwise Cloudflare's default of 4 hours overrides every shorter time, the `max-age=0` of the page and its code among them, and a new version reaches players who have been before only hours later.
 
 ## Files
+
+Paths in this section are relative to [`web/`](web/), unless they start with `web/`, `data_bin/` or `disc/`.
 
 - `js/vm.js` runs the compiled script `data/SOE.G2`; `js/game.js` answers its commands. `js/lookahead.js` runs the script ahead on a copy and `js/prefetch.js` loads what it finds (see Loading ahead).
 - `js/stage.js` and `js/art.js` draw the picture, `js/messages.js` and `js/story-text.js` the text, `js/console.js` the map, gauges, result and chart, `js/screens.js` the menus, `js/sound.js` and `js/adx.js` the sound. `js/clock.js` is the story's time, which the pause menu stops.

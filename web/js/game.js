@@ -110,7 +110,7 @@ class Game {
     for (const id of UNDER) $(id).inert = true; this.from = $('screens').contains(from) ? from : null; $('pause').classList.add('open'); this.sound.click(12);
     try {
       for (let at = 0; ;) { const items = this.pauseItems(moment), answer = await this.overlay.pause(items, at); at = answer.at; if (!answer.item) continue; const { stay, go } = answer.item; if (!stay) { this.unpause(); go?.(); return; } const said = this.tongue; await stay(); if (era !== this.era) return; if (moment && said !== this.tongue) moment = this.moment(); } // a save made now is in the new language
-    } catch (e) { if (era !== this.era) return; console.error(e); this.unpause(); this.trouble(`The pause menu could not open: ${e.message}. See web/README.md if files are missing.`); }
+    } catch (e) { if (era !== this.era) return; console.error(e); this.unpause(); this.trouble(`The pause menu could not open: ${e.message}. See README.md in the repository root if files are missing.`); }
   }
   // `stay` comes back to the menu afterwards; `go` happens once the story runs again.
   pauseItems(moment) {
@@ -330,4 +330,4 @@ try {
     addEventListener('keyup', e => { if (e.key === 'Control' && fromKeys.delete('Control')) game.setFast(false); }); addEventListener('blur', () => { if (fromKeys.delete('Control')) game.setFast(false); });
     game.start(game.fresh('START'));
   };
-} catch (e) { begin.hidden = $('tongue').hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see web/README.md if files are missing.`; }
+} catch (e) { begin.hidden = $('tongue').hidden = true; $('intro-note').textContent = `The game files could not be read: ${e.message}. Start the page with web/serve.mjs, and see README.md in the repository root if files are missing.`; }
