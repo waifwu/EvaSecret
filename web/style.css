@@ -1,5 +1,7 @@
 /* The game's own lettering, made from its font file by tools/make_font.py. */
 @font-face { font-family: "Game letters"; src: url("assets/letters.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Noto Sans JP"; src: url("fonts/noto-sans-jp-500.ttf") format("truetype"); font-weight: 500; font-display: swap; }
 /* Colours are the game's own: its warm text colour and the orange of its card screen, on black. */
 :root { --ink: #ffd491; --mark: #ff7a1f; --ground: #000; --panel: #17130f; --line: #5c4a33; --letters: "Game letters", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -13,6 +15,9 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
+/* Inter handles Latin characters in both languages. Noto covers the Japanese script. */
+:root { --story: "Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", var(--letters); }
+
 /* The stage is 640 by 448 game pixels; --u is the size of one of them. */
 #stage, #intro { grid-area: 1 / 1; width: min(100cqw, 100cqh * 640 / 448); aspect-ratio: 640 / 448; }
 #stage { container-type: inline-size; position: relative; overflow: hidden; user-select: none; }
@@ -25,9 +30,26 @@ button:disabled { cursor: default; }
 #text, #screens { pointer-events: none; }
 .screen { pointer-events: auto; }
 
-.message { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) + 24 - var(--line) / 2 - var(--size) / 2) * var(--u)); width: calc((640 - var(--x)) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); white-space: pre-wrap; line-break: strict; letter-spacing: calc(2 * var(--u)); filter: var(--rim); pointer-events: auto; user-select: text; cursor: pointer; }
-.message:lang(en) { width: calc((var(--w) + 17) * var(--u)); letter-spacing: calc(0.3 * var(--u)); }
-::highlight(unread) { color: transparent; }
+/* Layout and paint in game pixels, then scale the complete layer with #picture. */
+#stage .story-layer { --u: 1px; position: absolute; inset: 0; width: 640px; height: 448px; transform-origin: top left; transform: scale(var(--scale, 1)); }
+.story-ink { position: absolute; inset: 0; pointer-events: none; }
+.story-layer :is(.message, .lines, .choice) { -webkit-text-fill-color: transparent; }
+.story-layer ::selection { background: rgb(80 140 220 / .6); }
+
+.message {
+  position: absolute;
+  margin: 0;
+  left: calc(var(--x) * var(--u));
+  top: calc((var(--y) + 24 - var(--line) / 2 - var(--size) / 2) * var(--u));
+  width: calc((var(--w) + 17) * var(--u));
+  font: 500 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--story);
+  white-space: pre-wrap;
+  line-break: strict;
+  pointer-events: auto;
+  user-select: text;
+  cursor: pointer;
+}
+.message:lang(en) { text-wrap-style: balance; }
 
 .screen > div { position: absolute; inset: 0; }
 .screen > div:focus { outline: none; }
@@ -38,35 +60,22 @@ button:disabled { cursor: default; }
 .art .selected, .art.lit .normal { display: none; }
 .screen .art.lit .selected { display: block; }
 .screen :is(.art, .zone:not(.bare), .choice):focus-visible { outline: none; } /* the art's own selected look marks the focus */
-/* Story choices: the game's own colours. Letters are 22 pixels with 2 between them. */
-.choice { font: 600 calc(22 * var(--u)) / 1 var(--letters); letter-spacing: calc(2 * var(--u)); color: #eba794; white-space: nowrap; overflow: hidden; }
-.choice:lang(en) { letter-spacing: 0; }
+.choice { font: 500 calc(21 * var(--u)) / 1 var(--story); color: #eba794; white-space: nowrap; overflow: hidden; }
 .screen .choice.lit { color: #fff; background: #c18979; }
 /* Text the program writes itself. --y is the line the letters stand on. */
 .words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre; pointer-events: none; filter: var(--rim); }
 .words:lang(en) { letter-spacing: calc(0.3 * var(--u)); }
 .words.middle { left: 0; width: 100%; text-align: center; }
-/* English help that the game itself does not have. */
-.caption, .note { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.6; color: var(--ink); text-shadow: 0 0 calc(3 * var(--u)) #000, 0 0 calc(3 * var(--u)) #000; pointer-events: none; }
-.caption { text-align: right; }
-/* English for the lettering in the script's pictures: place signs, cards, the labels of the tutorial and the names in the scenario chart. */
-#captions { position: absolute; inset: 0; pointer-events: none; }
-#captions p { position: absolute; margin: 0; font: 600 calc(16 * var(--u)) / 1.25 var(--letters); color: #fff; filter: var(--rim); white-space: pre-line; }
-#captions .sign { right: calc(16 * var(--u)); top: calc(76 * var(--u)); color: #b9f5c4; }
-#captions .card { left: 50%; bottom: calc(6 * var(--u)); translate: -50%; width: max-content; max-width: 94%; padding: calc(3 * var(--u)) calc(10 * var(--u)); box-sizing: border-box; font-size: calc(18 * var(--u)); text-align: center; background: rgb(0 0 0 / 0.8); }
-#captions .help { left: calc(14 * var(--u)); bottom: calc(138 * var(--u)); color: #7dff9a; }
-#captions .name { left: calc(328 * var(--u)); top: calc(190 * var(--u)); width: calc(296 * var(--u)); text-align: right; }
-.note { text-align: center; font-size: calc(13 * var(--u)); }
 
-/* The history: letters of 20 pixels on lines of 22, starting 80 from the left, over a shade from a quarter to full black. */
-.history { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.25), #000); cursor: pointer; }
+/* Both languages show 16 lines of history in the 396-pixel viewport. */
+.history { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.68), #000); cursor: pointer; }
 .history:focus-visible { outline: none; } /* it fills the screen, so there is nothing else to confuse it with */
-.history .lines { box-sizing: border-box; margin: calc(11 * var(--u)) 0 0; height: calc(396 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(80 * var(--u)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 600 calc(20 * var(--u)) / calc(22 * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre-wrap; filter: var(--rim); user-select: text; }
-.history .lines:lang(en) { letter-spacing: calc(0.3 * var(--u)); }
+.history .lines { box-sizing: border-box; margin: calc(11 * var(--u)) 0 0; height: calc(396 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(80 * var(--u)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 500 calc(20 * var(--u)) / calc(24.75 * var(--u)) var(--story); white-space: pre-wrap; user-select: text; }
+.history .lines:lang(en) { text-wrap-style: pretty; }
 
 #intro { display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; }
 #intro p { margin: 0; max-width: 34ch; }
-#intro img { max-width: 100%; height: auto; }
+#intro img { width: min(500px, 94cqw, 96cqh); height: auto; }
 #begin { min-width: 10rem; padding: 0.75rem 1.5rem; border: 0; border-radius: 4px; background: var(--mark); color: #000; font-weight: 700; }
 #begin:disabled { background: var(--line); color: var(--ink); }
 #problem { position: absolute; inset: auto 1rem 1rem; padding: 1rem; background: var(--panel); border: 1px solid var(--mark); user-select: text; }

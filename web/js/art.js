@@ -1,14 +1,16 @@
 // Loads the game's sprites and draws them. A sprite is a list of frames plus optional animations.
+// Pictures with lettering also exist in English, the same size, in assets/images/en. Both are loaded, so that changing the language changes the pictures on screen too.
 export class Art {
-  constructor(list) { this.list = list; this.loading = new Map(); }
+  constructor(list, redrawn = []) { this.list = list; this.redrawn = new Set(redrawn); this.english = false; this.loading = new Map(); }
   static key(file) { return file.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toUpperCase(); }
   load(file) {
     const name = Art.key(file); let job = this.loading.get(name);
     if (!job) {
       const info = this.list[name]; if (!info) return Promise.reject(new Error(`No picture named ${file}`));
       job = Promise.all(info.f.map(async ([src, w, h, x, y]) => {
-        const img = new Image(); img.src = `assets/images/${encodeURIComponent(src)}`; await img.decode(); return { img, w, h, x, y };
-      })).then(frames => ({ name, frames, anims: info.a }));
+        const get = async from => { const img = new Image(); img.src = `assets/images/${from}${encodeURIComponent(src)}`; await img.decode(); return { img, w, h, x, y }; };
+        return Promise.all([get(''), this.redrawn.has(src) ? get('en/') : null]);
+      })).then(pairs => { const art = this, original = pairs.map(p => p[0]), english = pairs.map(p => p[1] ?? p[0]); return { name, anims: info.a, get frames() { return art.english ? english : original; } }; });
       this.loading.set(name, job); job.catch(() => this.loading.delete(name));
       if (this.loading.size > 220) this.loading.delete(this.loading.keys().next().value);
     } else { this.loading.delete(name); this.loading.set(name, job); } // keep recently used ones

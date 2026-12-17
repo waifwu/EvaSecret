@@ -1,6 +1,7 @@
 // Menus the script asks the console for. The original art is painted on a canvas; what can be picked are real, invisible
 // <button>s on top of it, and the one with the focus is the one the art shows as selected.
 import { Reel } from './art.js';
+import { StoryLayer } from './story-text.js';
 import { TICK } from './stage.js';
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const place = (e, x, y, w, h) => { for (const [k, v] of Object.entries({ x, y, w, h })) e.style.setProperty(`--${k}`, v); e.classList.add('at'); return e; };
@@ -9,10 +10,10 @@ const frames = n => n * TICK, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'before', PageDown: 'after' };
 // Every question the game asks here starts on "No", except the two about system data.
 const ASK = {
-  title: { text: 'タイトルへ戻りますか？', en: 'Go back to the title screen?', note: 'Go back to the title screen?', x: 208, start: 1 },
-  system: { text: 'システムデータをセーブしますか？', en: 'Save the system data?', more: 'It holds the scenario chart and the picture album.', note: 'Save the system data? It holds the scenario chart and the picture album.', x: 160, start: 0 },
-  warn: { text: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', en: 'Without saving the system data,\nwhat you unlocked in Extra is lost.\nSave it?', note: 'Without saving, what you unlocked in Extra will be lost. Save?', x: 140, start: 0 },
-  save: { text: 'セーブしますか？', en: 'Save here?', note: 'Save here?' }, over: { text: 'セーブデータを上書きしますか？', en: 'Replace this save?', note: 'Replace this save?' }, load: { text: 'セーブデータをロードしますか？', en: 'Load this save?', note: 'Load this save?' },
+  title: { text: 'タイトルへ戻りますか？', en: 'Go back to the title screen?', x: 208, start: 1 },
+  system: { text: 'システムデータをセーブしますか？', en: 'Save the system data?', x: 160, start: 0 },
+  warn: { text: 'システムデータをセーブしないと\nエクストラデータ等が反映されません。\n　　　セーブしますか？', en: 'Without saving the system data,\nwhat you unlocked in Extra is lost.\nSave it?', x: 140, start: 0 },
+  save: { text: 'セーブしますか？', en: 'Save here?' }, over: { text: 'セーブデータを上書きしますか？', en: 'Replace this save?' }, load: { text: 'セーブデータをロードしますか？', en: 'Load this save?' },
 };
 // Options, as the program lists them: name, its steps (loudness in percent, or 60ths of a second per letter), and the art of each step.
 const LOUD = ['silent', 'quiet', 'normal', 'loud'];
@@ -106,19 +107,20 @@ export class Screens {
     return this.ask(node, done => {
       items.forEach((item, i) => {
         const b = place(el('button', { type: 'button', className: 'choice', textContent: item.text }), 320 - width / 2, top + row * i, width, row);
-        b.onpointermove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); }; b.onfocus = () => { this.click(1); node.querySelector('.lit')?.classList.remove('lit'); b.classList.add('lit'); }; b.onclick = () => { this.click(2); done(i); }; node.append(b);
-      }); node.focus({ preventScroll: true });
+        b.onpointermove = () => { if (document.activeElement !== b) b.focus({ preventScroll: true }); }; b.onfocus = () => { this.click(1); node.querySelector('.lit')?.classList.remove('lit'); b.classList.add('lit'); layer.layout(); }; b.onclick = () => { this.click(2); done(i); }; node.append(b);
+      });
+      const layer = new StoryLayer(node); layer.layout(); node.focus({ preventScroll: true });
     });
   }
 
-  // A question box. Answers 0 for yes and 1 for no. The small English line underneath is not from the game.
+  // A question box. Answers 0 for yes and 1 for no.
   async box(kind, host) {
-    const [art] = await this.load('W_DIALG'), q = ASK[kind], { english } = this.game, text = english ? q.en : q.text, lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.note });
+    const [art] = await this.load('W_DIALG'), q = ASK[kind], { english } = this.game, text = english ? q.en : q.text, lines = text.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over', role: 'group', ariaLabel: q.en });
     const top = own ? (lines === 1 ? 144 : 134) : (448 - rows * 26 - 92) * 0.45, end = top + 46 + 26 * rows, y = end - (own ? 16 : 13), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
     node.append(this.board((x, t) => {
       x.drawImage(art.frames[0].img, 77, top); for (let i = 0; i < rows; i++) x.drawImage(art.frames[1].img, 77, top + 46 + 26 * i); x.drawImage(art.frames[2].img, 77, end);
       for (const [i, px] of [[side.at_ ? 0 : 1, 260], [side.at_ ? 3 : 2, 380]]) { reels[i].advance(t); reels[i].draw(x, px, y); }
-    }), own ? this.words(text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf', english ? 'middle' : '') : this.words(text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'), place(el('p', { className: 'note', lang: 'en', textContent: english ? q.more ?? '' : q.note }), 40, end + 50, 560, 40));
+    }), own ? this.words(text, q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf', english ? 'middle' : '') : this.words(text, 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight'));
     const build = done => {
       const pick = i => { this.click(i ? 3 : 2); done(i); }, aim = i => { if (side.at_ !== undefined && side.at_ !== i) this.click(1); side.at_ = i; };
       side.push(this.zone(224, y - 14, 72, 29, 'Yes', () => pick(0), () => aim(0)), this.zone(344, y - 14, 72, 29, 'No', () => pick(1), () => aim(1))); node.append(...side);
@@ -133,14 +135,14 @@ export class Screens {
   // The card map: pick where to go next. Answers { card, left } or { result } for the system menu. The picture is on the stage.
   async cards() {
     const part = this.console.cards, { list } = part, node = el('div'), n = list.length; if (!n) return { card: -1 };
-    let menu = null; const caption = place(el('p', { className: 'caption', lang: 'en' }), 330, 308, 288, 24), [menuArt] = await this.load('CS_MENU');
+    let menu = null; const [menuArt] = await this.load('CS_MENU');
     return this.ask(node, done => {
       const name = p => this.places[p.file.match(/plc(\w+)\.spd/i)[1].toUpperCase()] ?? 'Unknown place';
       const pick = async () => { const answer = part.pick(); node.inert = true; await this.console.rest(part); done(answer); };
       const buttons = list.map((p, i) => this.zone(370, 162, 208, 40, name(p), () => (part.at === i ? pick() : turn(i)), () => { if (part.at !== i) turn(i); })); for (const b of buttons) { b.onpointermove = null; b.classList.add('plate'); }
       const turn = i => {
         if (i < 0 || i >= n) return; if (i !== part.at) { this.click(6); part.turn(i); }
-        buttons.forEach((b, k) => { const d = k - i; b.style.setProperty('--y', 162 + 51 * d); b.hidden = Math.abs(d) > 3; b.setAttribute('aria-current', !d); }); caption.textContent = name(list[i]); if (document.activeElement !== buttons[i]) buttons[i].focus({ preventScroll: true });
+        buttons.forEach((b, k) => { const d = k - i; b.style.setProperty('--y', 162 + 51 * d); b.hidden = Math.abs(d) > 3; b.setAttribute('aria-current', !d); }); if (document.activeElement !== buttons[i]) buttons[i].focus({ preventScroll: true });
       };
       const system = this.zone(278, 400, 160, 32, 'System menu', () => toggle(!menu)), toggle = open => {
         this.click(open ? 12 : 3); part.toggle(open); show(open);
@@ -150,7 +152,7 @@ export class Screens {
         menu = el('div', { className: 'menu' }); [[2, 265, 303, 'Save', 3], [3, 281, 330, 'Load', 4], [1, 297, 357, 'Options', 2], [0, 313, 384, 'Back to title', 1]].forEach(([f, x, y, label, result], i) => menu.append(this.button(menuArt, f, f + 4, x, y, label, () => { part.item = i; done({ result }); })));
         node.append(menu); menu.children[part.item ?? 0].focus(); if (!this.calm) menu.animate([{ opacity: 0 }, { opacity: 1 }], frames(8));
       };
-      node.append(...buttons, caption, system); turn(part.at); if (part.menuOpen) show(true); // coming back from saving or options, the menu is still open
+      node.append(...buttons, system); turn(part.at); if (part.menuOpen) show(true); // coming back from saving or options, the menu is still open
       node.onwheel = e => { if (!menu && Math.abs(e.deltaY) > 20 && !(node.busy > performance.now())) { node.busy = performance.now() + 180; turn(part.at + Math.sign(e.deltaY)); } };
       node.onclick = e => { if (menu && !menu.contains(e.target) && !system.contains(e.target)) toggle(false); };
       this.handlers[0].move = dir => { const by = { up: -1, down: 1 }[dir]; if (!by) return; if (!menu) return turn(part.at + by); const b = [...menu.children], to = b.indexOf(document.activeElement) + by; b[to]?.focus(); };
@@ -226,24 +228,24 @@ export class Screens {
     const { game } = this, [art, empty, full, chosen] = await this.load('SL02', 'SL_ICON1', 'SL_ICON2', 'SL_ICON3'), node = el('div'); let rows = game.slots(saving), at = 0, cancel = false, shift = 0, goal = null; const n = rows.length, reels = {};
     const newest = rows.reduce((a, r, i) => (r.save && (a < 0 || r.save.date > rows[a].save.date) ? i : a), -1); at = Math.max(0, newest); const off = i => { const k = ((i - at) % n + n) % n; return k > n / 2 ? k - n : k; };
     return this.ask(node, done => {
-      const subject = this.words('', 192, 374, 22, 24.2, '#aee7ff'), comment = this.words('', 48, 400, 22, 24.2, '#aee7ff'), note = place(el('p', { className: 'caption', lang: 'en' }), 330, 36, 288, 24);
+      const subject = this.words('', 192, 374, 22, 24.2, '#aee7ff'), comment = this.words('', 48, 400, 22, 24.2, '#aee7ff');
       const zones = rows.map((r, i) => this.zone(0, 130, 66, 176, '', () => (i === at && !goal ? pick() : slide(off(i))), () => { cancel = false; lay(); })); for (const z of zones) z.onpointermove = null;
       const leave = sound => { this.click(sound); done(0); }, quit = this.zone(488, 392, 128, 32, 'Cancel', () => leave(2), () => { if (!cancel) { cancel = true; this.click(1); lay(); } });
       const lay = () => {
         const s = rows[at].save, moving = goal || shift; zones.forEach((z, i) => { const k = off(i); z.style.setProperty('--x', 171 + 70 * k); z.hidden = k < -2 || k > 6; z.tabIndex = k ? -1 : 0; z.setAttribute('aria-label', `${rows[i].label}: ${rows[i].save ? `${rows[i].save.title}, ${new Date(rows[i].save.date).toLocaleString('en')}` : 'empty'}`); });
-        subject.textContent = moving || cancel || !s ? '' : (s.subject ?? s.title); comment.textContent = moving || cancel || !s ? '' : stamp(s.date); note.textContent = moving || cancel || !rows[at].own ? '' : rows[at].label;
+        subject.textContent = moving || cancel || !s ? '' : (s.subject ?? s.title); comment.textContent = moving || cancel || !s ? '' : `${stamp(s.date)}${rows[at].own ? `  ${rows[at].label}` : ''}`;
       };
       const stamp = d => { const t = new Date(d), p = v => String(v).padStart(2, ' '); return `${t.getFullYear()}/${p(t.getMonth() + 1)}/${p(t.getDate())} ${p(t.getHours())}:${String(t.getMinutes()).padStart(2, '0')}`; };
       const slide = by => { if (!by) return; if (goal) { if (Math.sign(by) === goal.dir && goal.left < 4) goal.left++; return; } cancel = false; goal = { left: Math.abs(by), dir: Math.sign(by) }; next(); }, next = () => { at = (at + goal.dir + n) % n; shift = 70 * goal.dir; this.click(1); lay(); if (this.calm) settle(); }, settle = () => { shift = 0; if (--goal.left > 0) next(); else { goal = null; lay(); zones[at].focus({ preventScroll: true }); } };
       const pick = async () => {
         const r = rows[at]; if (!saving && !r.save) { this.click(4); return; } this.click(2); if (await this.box(saving ? (r.save ? 'over' : 'save') : 'load', node)) return;
-        if (!saving) { game.load(r.n); return; } const failed = game.store(r.n, game.point); if (failed) note.textContent = failed; rows = game.slots(saving); lay(); if (failed) note.textContent = failed;
+        if (!saving) { game.load(r.n); return; } const failed = game.store(r.n, game.point); rows = game.slots(saving); lay(); if (failed) comment.textContent = failed;
       };
       let spare = 0; node.append(this.board((x, t) => {
         const put = (f, px, py) => { const g = art.frames[f]; x.drawImage(g.img, px + g.x, py + g.y); }; for (spare += t; spare >= 1 && goal; spare--) { shift -= Math.sign(shift) * 14; if (!shift) settle(); } spare %= 1;
         put(1, 0, 88); const still = !goal && !cancel; for (let i = 0; i < n; i++) { const k = off(i), px = 204 + 70 * k + shift; if (px < -80 || px > 720) continue; const has = rows[i].save ? 1 : 0; if (!k && still) { const r = (reels[`${i},${has}`] ??= new Reel(chosen, i + 30 * has)); r.advance(t); r.draw(x, px, 218); } else { const g = (has ? full : empty).frames[i]; x.drawImage(g.img, px + g.x, 218 + g.y); } }
         put(0, 0, 340); put(saving ? 2 : 3, 16, 16); put(still ? 7 : 6, 0, 88); put(cancel ? 5 : 4, 488, 392);
-      }), ...zones, quit, subject, comment, note); lay(); zones[at].focus({ preventScroll: true });
+      }), ...zones, quit, subject, comment); lay(); zones[at].focus({ preventScroll: true });
       node.onwheel = e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) > 12) slide(Math.sign(d)); };
       this.handlers[0].move = dir => { if (dir === 'left' || dir === 'right') { if (!cancel) slide(dir === 'left' ? -1 : 1); } else if (cancel) { this.click(1); zones[at].focus({ preventScroll: true }); } else if (!goal) quit.focus(); }; this.handlers[0].back = () => leave(3);
     }, { fade: [frames(10), frames(10)] });
@@ -278,15 +280,17 @@ export class Screens {
     if (game.translation) { const tongue = el('select'); for (const [v, t] of [['en', 'English'], ['ja', 'Japanese']]) tongue.append(el('option', { value: v, textContent: t, selected: game.settings.language === v })); tongue.onchange = () => { game.speak(tongue.value); game.remember(); }; row('Story language', tongue, el('span', { textContent: '' })); form.append(el('p', { textContent: 'A new language starts with the next line.' })); }
     const quit = el('button', { type: 'button', textContent: 'Back to title screen' }), d = this.dialog('Options', form, el('footer', {}, quit)); quit.onclick = () => { d.close(); game.toTitle(); };
   }
-  // The game's own history: 18 lines over a shade that darkens towards the bottom, moved a line at a time.
+  // Keep a line of context when paging through the history.
   history() {
     const open = document.querySelector('dialog[open]'), again = open?.classList.contains('history'); open?.close(); if (again) return;
-    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), d = el('dialog', { className: 'history', tabIndex: 0 }, lines); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = !log.length || this.game.english ? 'en' : 'ja';
-    const by = n => { lines.scrollTop += n * lines.clientHeight / 18; };
+    const { log } = this.game.messages, lines = el('p', { className: 'lines', textContent: log.join('\n') || 'Nothing has been said in this scene yet.' }), page = el('div', {}, lines), d = el('dialog', { className: 'history', tabIndex: 0 }, page); d.setAttribute('aria-label', 'Earlier lines'); lines.lang = !log.length || this.game.english ? 'en' : 'ja';
+    const rows = 16, layer = new StoryLayer(page);
+    const by = n => { lines.scrollTop += n * lines.clientHeight / rows; };
     d.onkeydown = e => {
-      const n = { ArrowUp: -1, ArrowDown: 1, PageUp: -17, PageDown: 17 }[e.key]; if (n) { e.preventDefault(); e.stopPropagation(); by(n); } else if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); d.close(); }
+      const n = { ArrowUp: -1, ArrowDown: 1, PageUp: 1 - rows, PageDown: rows - 1 }[e.key]; if (n) { e.preventDefault(); e.stopPropagation(); by(n); } else if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); d.close(); }
     };
     d.onclick = () => { if (getSelection().isCollapsed) d.close(); }; d.onclose = () => { d.remove(); this.game.resume(); if (!document.querySelector('dialog[open]')) document.getElementById('next').focus({ preventScroll: true }); };
     document.getElementById('stage').append(d); d.show(); d.focus({ preventScroll: true }); lines.scrollTop = lines.scrollHeight;
+    layer.layout(); lines.onscroll = () => layer.draw();
   }
 }

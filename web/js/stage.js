@@ -56,7 +56,6 @@ export class Stage {
       const t = now - s.start, left = 1 - t / (s.period * s.count);
       if (left <= 0) this.shaking = null; else { const d = s.size * left * Math.sin(2 * Math.PI * t / s.period); ctx.translate(Math.cos(s.angle) * d, Math.sin(s.angle) * d); }
     }
-    const seen = this.seen = new Map(); // the pictures drawn this time, and how strongly
     // The program's own screens lie between the script's layers: above the pictures, below message windows and the save screen's backdrop.
     let front = false; const between = () => { if (!front) this.console?.frame(ctx, ticks); front = true; };
     for (const l of [...this.layers.values()].sort((a, b) => a.n - b.n)) {
@@ -66,14 +65,13 @@ export class Stage {
       let into = 1, out = 0;
       if (l.fade) { const t = clamp((now - l.fade.start) / l.fade.ms), bump = 0.3 * Math.sin(Math.PI * t); into = clamp(t + bump); out = clamp(1 - t + bump); if (t === 1) { l.fade = l.old = null; } }
       if (l.bind && l.bind.on && !this.windowOn(l.bind.window)) continue;
-      const p = l.now, o = l.old; if (o) this.note(o.reel, out); if (p) this.note(p.reel, into);
+      const p = l.now, o = l.old;
       if (o && out) o.reel.draw(ctx, o.x, o.y, { alpha: out, sx: o.sx, sy: o.sy });
       if (p) p.reel.draw(ctx, p.x, p.y, { alpha: into, sx: p.sx, sy: p.sy });
     }
-    between(); this.drawBars(ctx, now); this.oncaptions?.(seen);
+    between(); this.drawBars(ctx, now);
     if (this.prompt?.reel && !this.prompt.away) { if (!this.calm) this.prompt.reel.advance(ticks); this.prompt.reel.draw(ctx, this.prompt.x, this.prompt.y); }
   }
-  note({ sprite: { name } }, alpha) { this.seen.set(name, Math.max(alpha, this.seen.get(name) ?? 0)); }
   thumbnail() { const c = document.createElement('canvas'); c.width = 160; c.height = 112; c.getContext('2d').drawImage(this.canvas, 0, 0, 160, 112); return c.toDataURL('image/jpeg', 0.7); }
   save() {
     return { bars: this.bars.on, effects: [...this.effects], preset: [...this.preset], layers: [...this.layers.values()].map(l => { const p = l.now && { ...l.now, ...l.move?.end }; return { n: l.n, x: l.x, y: l.y, effect: l.effect, bind: l.bind, pic: p && { file: p.file, x: p.x, y: p.y, sx: p.sx, sy: p.sy } }; }) };

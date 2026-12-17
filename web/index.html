@@ -6,15 +6,15 @@
 <meta name="color-scheme" content="dark">
 <title>Secret of Evangelion</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/game.js"></script>
 </head>
 <body>
 <main>
-  <h1 class="unseen">シークレット オブ エヴァンゲリオン</h1>
+  <h1 class="unseen" lang="en">Secret of Evangelion</h1>
   <div id="stage" inert>
     <canvas id="picture" aria-hidden="true"></canvas>
-    <div id="captions" lang="en"></div>
     <button id="next" type="button" lang="en" aria-label="Next line"></button>
     <div id="text" role="log" aria-label="Dialogue" aria-live="polite"></div>
     <video id="movie" class="at" playsinline hidden></video>
@@ -22,7 +22,7 @@
     <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
   </div>
   <div id="intro" lang="en">
-    <img src="assets/images/RS02.png" width="288" height="128" alt="Secret of Evangelion" fetchpriority="high">
+    <img src="assets/title-en.png" onerror="this.onerror = null; this.src = 'assets/images/RS02.png'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
     <button id="begin" type="button" disabled>Loading…</button>
     <p id="intro-note">Click, tap or press Enter for the next line. Hold Ctrl to fast-forward.</p>
   </div>

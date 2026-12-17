@@ -17,18 +17,13 @@ class Game {
   constructor({ script, table, images, voices, map, places, album, chart, translation }) {
     Object.assign(this, { translation, voices, waits: new Set(), era: 0, fast: false, auto: false, items: [], skipTo: null, unknown: new Set(), settings: { speed: 2, language: 'en', ...read('settings', {}) } });
     this.script = new Script(script); this.vars = new Vars(table); this.album = { list: album, unlocks: new Set(album.map(a => a[0])), seen: new Set() }; this.readSystem();
-    this.art = new Art(images); this.messages = new Messages($('text')); this.messages.onchange = on => { $('hide').disabled = !on; }; this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.stage.oncaptions = list => this.caption(list); this.speak(this.settings.language);
+    this.art = new Art(images, translation?.art); this.messages = new Messages($('text')); this.messages.onchange = on => { $('hide').disabled = !on; }; this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.speak(this.settings.language);
     this.sound = new Sound(this.settings.levels); const calm = matchMedia('(prefers-reduced-motion: reduce)'); const set = () => { this.stage.calm = calm.matches; }; set(); calm.onchange = set;
   }
-  // ---- Language. The story runs from the Japanese script; data/en.json holds the English for every text, by its place in that script.
+  // ---- Language. The story runs from the Japanese script; data/en.json holds the English for every text, by its place in that script, and lists the pictures and movies with English lettering.
   get english() { return !!this.translation && this.settings.language === 'en'; }
-  speak(language) { this.settings.language = language; this.messages.english = this.english; for (const w of this.messages.windows) this.messages.style(w); for (const id of ['text', 'screens']) $(id).lang = this.english ? 'en' : 'ja'; }
+  speak(language) { this.settings.language = language; this.messages.english = this.art.english = this.english; for (const id of ['text', 'screens']) $(id).lang = this.english ? 'en' : 'ja'; for (const w of this.messages.windows) this.messages.style(w); }
   translate(text) { return this.english ? this.translation.text[this.vm.at.toString(16).padStart(6, '0')] ?? text : text; }
-  // English for the lettering in pictures. It comes and goes with its picture.
-  caption(list) {
-    const root = $('captions'), wanted = this.english ? [...list].filter(([name]) => this.translation.captions[name]) : []; for (const e of [...root.children]) if (!wanted.some(([name]) => name === e.dataset.picture)) e.remove();
-    for (const [name, alpha] of wanted) { let e = [...root.children].find(x => x.dataset.picture === name); if (!e) { const [text, place] = this.translation.captions[name]; e = document.createElement('p'); e.textContent = text; e.className = place; e.dataset.picture = name; root.append(e); } if (e.alpha !== alpha) e.style.opacity = e.alpha = alpha; }
-  }
   remember() { this.settings.levels = this.sound.level; write('settings', this.settings); }
   // System data outlives a game: finished chapters, scenes seen and album pictures. It is written with every save, and read again when the script starts over.
   readSystem() { const s = read('system', null); if (s) this.vars.load(1, s); this.album.seen = new Set(read('album', [])); }
@@ -229,14 +224,16 @@ class Game {
   }
   async movie(file) {
     const name = Art.key(file), v = $('movie'), [x, y, w, h] = this.rect ?? [0, 0, 640, 448]; for (const [k, n] of Object.entries({ x, y, w, h })) v.style.setProperty(`--${k}`, n);
-    v.src = `assets/movie/${name}.mp4`; v.volume = this.sound.level.music ** 2; v.hidden = false;
+    v.src = `assets/movie/${this.english && this.translation.movies?.includes(name) ? 'en/' : ''}${name}.mp4`; v.volume = this.sound.level.music ** 2; v.hidden = false;
     await this.wait(done => { v.onended = done; v.onerror = () => { console.warn(`Movie ${name} could not be played`); done(); }; v.play().catch(e => { if (e.name !== 'AbortError') { console.warn(e.message); done(); } }); return () => { v.onended = v.onerror = null; v.pause(); v.hidden = true; v.removeAttribute('src'); v.load(); }; }, { click: true });
   }
 }
 
 // ---- Page.
 const file = async (name, as = 'json') => { const r = await fetch(`data/${name}`); if (!r.ok) throw new Error(`data/${name} is missing`); return r[as](); };
-const data = Promise.all([file('SOE.G2', 'arrayBuffer'), file('vars.json'), file('images.json'), file('voices.json'), file('map.json'), file('places.json'), file('album.json'), file('chart.json'), file('en.json').catch(() => null), document.fonts.load('24px "Game letters"', 'あ').catch(e => console.warn(`The game's lettering could not be read: ${e.message}`))]);
+const fonts = ['24px "Game letters"', '500 21px Inter', '500 22px "Noto Sans JP"'].map(font =>
+  document.fonts.load(font, 'Aあ').catch(e => console.warn(`Could not load ${font}: ${e.message}`)));
+const data = Promise.all([file('SOE.G2', 'arrayBuffer'), file('vars.json'), file('images.json'), file('voices.json'), file('map.json'), file('places.json'), file('album.json'), file('chart.json'), file('en.json').catch(() => null), ...fonts]);
 const begin = $('begin');
 try {
   const [script, table, images, voices, map, places, album, chart, translation] = await data; begin.disabled = false; begin.textContent = 'Start'; begin.focus({ focusVisible: false });
