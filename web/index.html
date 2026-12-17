@@ -8,6 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="front.css">
 <script type="module" src="js/game.js"></script>
 </head>
 <body>
@@ -27,9 +28,68 @@
     <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
   </div>
   <div id="intro" lang="en">
-    <img src="assets/title-en.png" onerror="this.onerror = null; this.src = 'assets/images/RS02.png'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
-    <button id="begin" class="art" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/PAUSE_39.png" width="144" height="32" alt="Loading…"><img class="normal" src="assets/images/PAUSE_37.png" width="144" height="32" alt="Start"><img class="selected" src="assets/images/PAUSE_38.png" width="144" height="32" alt=""></button>
-    <p id="intro-note">Click, tap or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</p>
+    <div class="scenery"><img src="assets/images/MODE_BG01.png" width="640" height="448" alt=""></div>
+    <div id="home">
+      <img class="ruler" src="assets/images/MODE01_12.png" width="510" height="440" alt="">
+      <img class="logo" src="assets/title-en.png" onerror="this.onerror = null; this.src = 'assets/images/RS02.png'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
+      <nav aria-label="Main page">
+        <button id="begin" class="plate" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/FRONT_LOADING.png" width="208" height="72" alt=""><img class="normal" src="assets/images/FRONT_PLAY.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_PLAY_LIT.png" width="208" height="72" alt=""></button>
+        <a class="plate" href="#about" aria-label="About"><img class="normal" src="assets/images/FRONT_ABOUT.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ABOUT_LIT.png" width="208" height="72" alt=""></a>
+        <a class="plate" href="#downloads" aria-label="Downloads"><img class="normal" src="assets/images/FRONT_DOWNLOADS.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_DOWNLOADS_LIT.png" width="208" height="72" alt=""></a>
+        <a class="plate" href="#games" aria-label="Other games"><img class="normal" src="assets/images/FRONT_OTHER_GAMES.png" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_OTHER_GAMES_LIT.png" width="208" height="72" alt=""></a>
+      </nav>
+      <p id="intro-note" role="status"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Tap the top right corner for the pause menu, where you save.</span></p>
+    </div>
+
+    <section id="about" class="page" aria-labelledby="about-title" hidden>
+      <h2 id="about-title"><img src="assets/images/FRONT_ABOUT_TITLE.png" width="119" height="56" alt="About"></h2>
+      <div class="box"><div class="body">
+        <h3>What this is</h3>
+        <p>An unofficial browser version of Secret of Evangelion, the 2006 PlayStation 2 game. It runs the game's own script with its original pictures, voices, music and videos. The menus and the map are rebuilt from the game program, with its positions, speeds and sounds.</p>
+        <p>Source code: <a href="https://github.com/waifwu/EvaSecret">github.com/waifwu/EvaSecret</a></p>
+        <h3>Languages</h3>
+        <p>Read the story in English, Spanish or Japanese, and switch at any line from the pause menu. The voices stay Japanese. The lettering in the pictures and videos is redrawn in English.</p>
+        <h3>Added for the browser</h3>
+        <ul>
+          <li>A pause menu, drawn like the game's system menu</li>
+          <li>Auto mode and full screen</li>
+          <li>Saving at any line of text, except in the prologue, and an autosave at every map</li>
+        </ul>
+        <h3>Controls</h3>
+        <dl>
+          <div><dt>Next line</dt><dd>Click, tap, Enter or Space</dd></div>
+          <div><dt>Pause menu</dt><dd>Esc or P, or the top right corner</dd></div>
+          <div><dt>Menus and the map</dt><dd>Arrow keys and Enter, or the mouse</dd></div>
+          <div><dt>Earlier lines</dt><dd>Page Up, the up arrow or wheel up</dd></div>
+          <div><dt>Hide the text</dt><dd>H</dd></div>
+          <div><dt>Fast-forward</dt><dd>Hold Ctrl</dd></div>
+        </dl>
+        <h3>Saves</h3>
+        <p>Saves and settings stay in this browser, under this address. Clearing its site data deletes them.</p>
+        <p>Play in Chrome or another Chromium browser. Safari and Firefox are untested.</p>
+      </div></div>
+      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+    </section>
+
+    <section id="downloads" class="page" aria-labelledby="downloads-title" hidden>
+      <h2 id="downloads-title"><img src="assets/images/FRONT_DOWNLOADS_TITLE.png" width="198" height="56" alt="Downloads"></h2>
+      <div class="box"><div class="body">
+        <p>This game has no app to download. It plays here, in the browser.</p>
+        <p>Both <a href="#games">other games</a> have apps, on their own pages.</p>
+      </div></div>
+      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+    </section>
+
+    <section id="games" class="page" aria-labelledby="games-title" hidden>
+      <h2 id="games-title"><img src="assets/images/FRONT_OTHER_GAMES_TITLE.png" width="218" height="56" alt="Other games"></h2>
+      <div class="box"><div class="body">
+        <ul class="games">
+          <li><a href="https://ayanami.date/"><strong>Girlfriend of Steel</strong> <span>Evangelion visual novel, for browser, Windows, Mac and Android</span></a></li>
+          <li><a href="https://second.ayanami.date/"><strong>Girlfriend of Steel 2nd</strong> <span>Evangelion visual novel, for browser, Windows, Mac and Android</span></a></li>
+        </ul>
+      </div></div>
+      <button class="plate back" type="button" aria-label="Back"><img class="normal" src="assets/images/en/MODE01_08.png" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.png" width="96" height="48" alt=""></button>
+    </section>
   </div>
 </main>
 </body>

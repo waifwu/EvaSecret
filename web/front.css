@@ -1,0 +1,71 @@
+/* The main page, laid out like the game's NEW GAME menu and drawn with its art. --u is one game pixel, as on the stage. */
+#intro { --u: min(100cqw / 640, 100cqh / 448); --text: max(15px, 11.5 * var(--u)); grid-area: 1 / 1; place-self: stretch; position: relative; overflow: hidden; color: #ffeecf; font: 500 var(--text) / 1.5 var(--story); }
+:where(#intro) img { display: block; }
+
+/* The honeycomb covers the whole window. Its colours change as in the game, at the game's times: 809 of its frames. */
+.scenery { position: absolute; inset: 0; isolation: isolate; }
+.scenery img { width: 100%; height: 100%; object-fit: cover; }
+.scenery::after { content: ""; position: absolute; inset: 0; mix-blend-mode: multiply; animation: comb 13.48s linear infinite; }
+@keyframes comb { 0%, 15.5%, 100% { background: #fff; } 36.3% { background: rgb(255 118 255); } 56.1% { background: rgb(171 221 255); } 75.9% { background: rgb(121 163 255); } }
+
+#home, .page { position: absolute; inset: 0; display: grid; justify-items: center; }
+#home { align-content: center; gap: calc(14 * var(--u)); }
+.ruler { position: absolute; left: 50%; top: 50%; width: calc(510 * var(--u)); height: calc(440 * var(--u)); translate: -50% -50%; }
+.logo { width: calc(400 * var(--u)); height: auto; }
+#home nav { position: relative; display: grid; grid-template-columns: auto auto; gap: calc(4 * var(--u)); }
+#intro-note { position: relative; margin: 0; max-width: calc(400 * var(--u)); color: var(--ink); font-size: max(14px, 10.5 * var(--u)); line-height: 1.4; text-align: center; text-wrap: balance; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
+#intro-note .touch { display: none; }
+@media (pointer: coarse) { #intro-note .keys { display: none; } #intro-note .touch { display: inline; } }
+
+/* The game's buttons. The selected one is lit, and the pointer selects what it touches (js/front.js), so one is lit at a time. The lit one glows as in the game. */
+.plate { display: block; width: calc(208 * var(--u)); height: calc(72 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; --edge: drop-shadow(0 0 calc(2 * var(--u)) #000); filter: var(--edge) var(--edge) var(--edge); }
+.plate img { width: 100%; height: 100%; }
+.plate .normal, .plate .wait { filter: brightness(1.5); } /* lighter than in the game, and on a soft black edge, to stand out from the honeycomb */
+.plate.lit .normal, .plate:not(.lit) .selected, #begin:disabled :is(.normal, .selected), #begin:not(:disabled) .wait { display: none; }
+.plate .selected { animation: lit 0.883s linear infinite; }
+@keyframes lit { 0%, 28.3%, 100% { filter: none; } 47.2% { filter: hue-rotate(12deg) brightness(0.8); } }
+.plate:active:not(:disabled) { filter: var(--edge) brightness(0.8); }
+#begin:disabled { cursor: progress; }
+
+/* About, Downloads and Other games: an orange title, and the striped box the game asks its questions in. */
+.page { --wide: calc(486 * var(--u)); width: var(--wide); margin-inline: auto; grid-template-rows: auto minmax(0, 1fr) auto; padding-block: calc(14 * var(--u)) calc(10 * var(--u)); }
+.page h2 { justify-self: start; margin: 0; }
+.page h2 img { width: auto; height: calc(56 * var(--u)); }
+.box { align-self: center; display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
+.box::before, .box::after { content: ""; flex: none; aspect-ratio: 486 / 46; background: url("assets/images/W_DIALG_00.png") 0 0 / 100% 100%; }
+.box::after { background-image: url("assets/images/W_DIALG_02.png"); }
+.box:has(.body:focus-visible)::before, .box:has(.body:focus-visible)::after { filter: brightness(1.5); }
+.body { overflow: hidden auto; padding: 0.4em calc(var(--wide) * 13 / 486); border: solid transparent; border-width: 0 calc(var(--wide) * 21 / 486); background: url("assets/images/W_DIALG_01.png") 0 0 / 100% auto repeat-y border-box; scrollbar-width: thin; scrollbar-color: #b56a18 transparent; }
+.body > :first-child { margin-top: 0; }
+.body > :last-child { margin-bottom: 0; }
+.body h3 { margin: 1.1em 0 0.2em; color: var(--ink); font: 500 1.25em / 1.4 var(--story); }
+.body p { margin: 0 0 0.6em; text-wrap: pretty; }
+.body ul { margin: 0; padding: 0 0 0 1.1em; }
+.body dl { margin: 0; }
+.body dl div { display: grid; grid-template-columns: 11em 1fr; }
+.body dt { color: var(--ink); }
+.body dd { margin: 0; }
+.body p a { color: var(--ink); }
+.body p a.lit { color: #1fdba6; }
+.back { width: max(88px, 96 * var(--u)); height: max(44px, 48 * var(--u)); }
+
+/* Each game is one link. The lit one stands between two bars, like the lit buttons. */
+.body .games { padding: 0; list-style: none; }
+.games a { position: relative; display: block; padding: 0.22em 1em; color: inherit; line-height: 1.35; text-decoration: none; }
+.games strong { display: block; color: var(--ink); font: 500 1.2em / 1.3 var(--story); }
+.games a.lit strong { color: #1fdba6; }
+.games a.lit::before, .games a.lit::after { content: ""; position: absolute; inset: 0.45em auto 0.45em 0; width: 0.3em; border-radius: 0.15em; background: #8bb9b0; box-shadow: 0 0 0.4em #0e705c; }
+.games a.lit::after { left: auto; right: 0; }
+.games a:active { filter: brightness(0.8); }
+
+/* Upright screens: everything in one column, and text as wide as the screen. */
+@container (max-aspect-ratio: 1) {
+  #intro { --u: min(100cqw / 360, 100cqh / 560); }
+  .ruler { display: none; }
+  .logo { width: calc(336 * var(--u)); }
+  #home nav { grid-template-columns: auto; }
+  #intro-note { max-width: calc(330 * var(--u)); }
+  .page { --wide: min(100cqw, 420 * var(--u)); }
+  .body dl div { grid-template-columns: 8.5em 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .scenery::after, .plate .selected { animation: none; } }

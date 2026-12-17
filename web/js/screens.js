@@ -259,7 +259,7 @@ export class Screens {
     const { game } = this, [art, empty, full, chosen] = await this.load('SL02', 'SL_ICON1', 'SL_ICON2', 'SL_ICON3'), node = el('div', {}, ...await this.backdrop()); let rows = game.slots(saving), at = 0, cancel = false, shift = 0, goal = null; const n = rows.length, reels = {};
     const newest = rows.reduce((a, r, i) => (r.save && (a < 0 || r.save.date > rows[a].save.date) ? i : a), -1); at = Math.max(0, newest); const off = i => { const k = ((i - at) % n + n) % n; return k > n / 2 ? k - n : k; };
     return this.ask(node, done => {
-      const subject = this.words('', 192, 374, 22, 24.2, '#aee7ff'), comment = this.words('', 48, 400, 22, 24.2, '#aee7ff');
+      const subject = this.words('', 192, 374, 22, 24.2, '#aee7ff'), comment = this.words('', 48, 424, 22, 24.2, '#aee7ff'); // the date stands below both lines of a title
       const zones = rows.map((r, i) => this.zone(0, 130, 66, 176, '', () => (i === at && !goal ? pick() : slide(off(i))), () => { cancel = false; lay(); })); for (const z of zones) z.onpointermove = null;
       const leave = sound => { this.click(sound); done(0); }, quit = this.zone(488, 392, 128, 32, 'Cancel', () => leave(2), () => { if (!cancel) { cancel = true; this.click(1); lay(); } });
       const lay = () => {

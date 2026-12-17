@@ -1,9 +1,7 @@
-/* The game's own lettering, made from its font file by tools/make_font.py. */
-@font-face { font-family: "Game letters"; src: url("assets/letters.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
 @font-face { font-family: "Inter"; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Noto Sans JP"; src: url("fonts/noto-sans-jp-500.ttf") format("truetype"); font-weight: 500; font-display: swap; }
 /* Colours are the game's own: its warm text colour, on black. */
-:root { --ink: #ffd491; --ground: #000; --panel: #17130f; --line: #5c4a33; --letters: "Game letters", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; color-scheme: dark; }
+:root { --ink: #ffd491; --ground: #000; --panel: #17130f; --line: #5c4a33; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--ground); color: var(--ink); font: 400 1rem/1.5 system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; }
@@ -16,10 +14,10 @@ button:disabled { cursor: default; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
 /* Inter handles Latin characters in every language. Noto covers the Japanese script. */
-:root { --story: "Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", var(--letters); }
+:root { --story: "Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; }
 
 /* The stage is 640 by 448 game pixels; --u is the size of one of them. */
-#stage, #intro { grid-area: 1 / 1; width: min(100cqw, 100cqh * 640 / 448); aspect-ratio: 640 / 448; }
+#stage { grid-area: 1 / 1; width: min(100cqw, 100cqh * 640 / 448); aspect-ratio: 640 / 448; }
 #stage { container-type: inline-size; position: relative; overflow: hidden; user-select: none; }
 #stage > * { --u: calc(100cqw / 640); --rim: drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000) drop-shadow(0 0 calc(0.55 * var(--u)) #000); } /* --rim: the soft black edge of the game's letters. A filter, so letters still hidden have none */
 .at { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
@@ -72,8 +70,8 @@ button:disabled { cursor: default; }
 #menu { --x: 538; --y: 11; transition: opacity 133ms linear; }
 #mode { --x: 548; --y: 28; }
 #corner:not(.awake) #menu:not(:hover, :focus-visible) { opacity: 0; pointer-events: none; }
-:is(#menu, #begin):is(:hover, :focus-visible) .normal, :is(#menu, #begin):not(:hover, :focus-visible) .selected { display: none; }
-:is(#menu, #begin):is(:hover, :focus-visible) .selected { display: block; }
+#menu:is(:hover, :focus-visible) .normal, #menu:not(:hover, :focus-visible) .selected { display: none; }
+#menu:is(:hover, :focus-visible) .selected { display: block; }
 #mode:is(:hover, :focus-visible) { filter: brightness(1.25); }
 #corner button:active { filter: brightness(0.8); }
 #stage:has(.history, #pause.open) #corner { visibility: hidden; }
@@ -83,9 +81,8 @@ button:disabled { cursor: default; }
 .choice { font: 500 calc(21 * var(--u)) / 1 var(--story); color: #eba794; white-space: nowrap; overflow: hidden; }
 .screen .choice.lit { color: #fff; background: #c18979; }
 /* Text the program writes itself. --y is the line the letters stand on. */
-.words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 600 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--letters); letter-spacing: calc(2 * var(--u)); white-space: pre; pointer-events: none; filter: var(--rim); }
-.words:lang(en) { letter-spacing: calc(0.3 * var(--u)); }
-.words:lang(es) { font-family: var(--story); font-weight: 500; font-size: calc(0.9 * var(--size) * var(--u)); letter-spacing: 0; } /* the game's letters have no accents */
+.words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 500 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--story); white-space: pre; pointer-events: none; filter: var(--rim); }
+.words:is(:lang(en), :lang(es)) { font-size: calc(0.9 * var(--size) * var(--u)); }
 .words.middle { left: 0; width: 100%; text-align: center; }
 
 /* Every language shows 16 lines of history in the 396-pixel viewport. */
@@ -93,14 +90,6 @@ button:disabled { cursor: default; }
 .history .lines { box-sizing: border-box; margin: calc(11 * var(--u)) 0 0; height: calc(396 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(80 * var(--u)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; font: 500 calc(20 * var(--u)) / calc(24.75 * var(--u)) var(--story); white-space: pre-wrap; user-select: text; }
 .history .lines:is(:lang(en), :lang(es)) { text-wrap-style: pretty; }
 
-#intro { display: grid; place-content: center; justify-items: center; gap: 1.5rem; text-align: center; }
-#intro p { margin: 0; max-width: 34ch; }
-#intro img { width: min(500px, 94cqw, 96cqh); height: auto; }
-#begin { width: 216px; height: 48px; padding: 0; border: 0; background: none; } /* a plate of the pause menu, at one and a half times its size */
-#begin img { display: block; width: 100%; height: 100%; }
-#begin:disabled { filter: brightness(0.6); }
-#begin:disabled :is(.normal, .selected), #begin:not(:disabled) .wait { display: none; }
-#begin:active { filter: brightness(0.8); }
 #problem { position: absolute; inset: auto 1rem 1rem; padding: 1rem; background: var(--panel); border: 1px solid var(--line); user-select: text; }
 #problem p { margin: 0 0 0.75rem; }
 

@@ -7,6 +7,7 @@ import { Sound, fromPercent } from './sound.js';
 import { Console } from './console.js';
 import { Screens, PAUSE, plate } from './screens.js';
 import { now, after, hold } from './clock.js';
+import { ready } from './front.js';
 const $ = id => document.getElementById(id), STORE = 'soe.';
 const AUTO = 0, CHAPTER = 10; // saves the game makes itself: at every map, and at the first map of a chapter
 const SLOTS = Array.from({ length: 20 }, (_, i) => (i % 10 ? i : 20 + i / 10)); // where the player's 20 slots are kept: 0 and 10 were taken, so those two went to 20 and 21
@@ -272,12 +273,12 @@ class Game {
 
 // ---- Page.
 const file = async (name, as = 'json') => { const r = await fetch(`data/${name}`); if (!r.ok) throw new Error(`data/${name} is missing`); return r[as](); };
-const fonts = ['24px "Game letters"', '500 21px Inter', '500 22px "Noto Sans JP"'].map(font =>
+const fonts = ['500 21px Inter', '500 22px "Noto Sans JP"'].map(font =>
   document.fonts.load(font, 'Aあ').catch(e => console.warn(`Could not load ${font}: ${e.message}`)));
 const data = Promise.all([file('SOE.G2', 'arrayBuffer'), file('vars.json'), file('images.json'), file('voices.json'), file('map.json'), file('places.json'), file('album.json'), file('chart.json'), ...['en.json', 'es.json'].map(name => file(name).catch(() => null)), ...fonts]);
 const begin = $('begin');
 try {
-  const [script, table, images, voices, map, places, album, chart, en, es] = await data; begin.disabled = false; begin.ariaLabel = 'Start'; begin.focus({ focusVisible: false });
+  const [script, table, images, voices, map, places, album, chart, en, es] = await data; ready();
   begin.onclick = () => {
     $('intro').remove(); $('stage').inert = false; const game = window.game = new Game({ script, table, images, voices, map, places, album, chart, translations: { en, es } }); const fromKeys = new Set(); $('next').focus({ preventScroll: true });
     $('next').onclick = () => { if (game.fast) game.setFast(false); game.next(); };

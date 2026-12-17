@@ -38,26 +38,35 @@ def button_face(a,text,margin,cut,cap,base,width):
     a[:cut,margin:w-margin]=0
     return mask((w,h),[words(text.upper(),'serif',cap,width,1,w/2,base,least=.52,track=.6)],bold=.019)
 
+def mode_button(f,text,lit,caption=None):
+    """One button of the mode menu, made from frame `f`. Its caption under the rule stays, unless another one is given."""
+    a=art('MODE01',f)
+    h,w=a.shape[:2]
+    if caption:
+        a[48]=a[42]; a[49:]=0   # the glow of the rule is the same above and below
+    if w>100:
+        big=button_face(a,text,13,42,28,38,173)
+    else:
+        big=button_face(a,text,19,31,21,27,55)
+    under=mask((w,h),[words(caption,'round',12.4,180,.87,w/2,63.2)],bold=.03) if caption else np.zeros_like(big)
+    if not lit:
+        stamp(a,big,(94,101,108),[(1.2,.4,(43,51,58),.75)])
+        if caption: stamp(a,under,(82,84,88),[(.8,.4,(43,51,58),.6)])
+    else:
+        for radius,blur,k in ((1,1.7,.68),(.85,.35,1)):
+            over(a,nd.gaussian_filter(grow(np.maximum(big,under),radius),blur)*k,(14,112,92))
+        depth=small(nd.distance_transform_edt(big>.5).astype(np.float32))/SS
+        t=np.clip((depth-.35)/1.1,0,1)[...,None]
+        fill=np.array((139,185,176))*(1-t)+np.array((30,185,152))*t
+        line=honeycomb(h,w)[...,None]*.6; pale=np.array((165,195,188))*line
+        over(a,small(big),fill*(1-line)+pale)
+        if caption: over(a,small(under),np.array((139,185,176))*(1-line)+pale)
+    return a
+
 @family
 def mode():
     for f,(text,lit) in enumerate((t,l) for t in T['mode'] for l in (0,1)):
-        a=art('MODE01',f)
-        h,w=a.shape[:2]
-        if w>100:
-            big=button_face(a,text,13,42,28,38,173)
-        else:
-            big=button_face(a,text,19,31,21,27,55)
-        if not lit:
-            stamp(a,big,(94,101,108),[(1.2,.4,(43,51,58),.75)])
-        else:
-            for radius,blur,k in ((1,1.7,.68),(.85,.35,1)):
-                over(a,nd.gaussian_filter(grow(big,radius),blur)*k,(14,112,92))
-            depth=small(nd.distance_transform_edt(big>.5).astype(np.float32))/SS
-            t=np.clip((depth-.35)/1.1,0,1)[...,None]
-            fill=np.array((139,185,176))*(1-t)+np.array((30,185,152))*t
-            line=honeycomb(h,w)[...,None]*.6
-            over(a,small(big),fill*(1-line)+np.array((165,195,188))*line)
-        done(a,'MODE01',f)
+        done(mode_button(f,text,lit),'MODE01',f)
 
 @family
 def options():
@@ -109,12 +118,23 @@ def pause():
     for lit in (0,1):
         W,F,plate=menu_plates(lit)
         for i,text in enumerate(PAUSE): a=F[2].copy(); menu_words(a,plate,text,lit); put(a,1+2*i+lit)
-    h,w=56,132; text='PAUSE'; width=measure(text,'title',25.6,.71); x1=6+2+5+width+5+2 # a frame of 2 pixels, 5 from the letters
-    big=mask((w,h),[(text,13,42.6,'title',25.6,.71,'l',0)]); out=np.zeros((h*SS,w*SS),np.float32); bar(out,6,11,x1,48,6); hole=np.zeros_like(out); bar(hole,8,13,x1-2,46,4); frame=np.where(hole>.5,0,out)
+    put(title_plate('PAUSE',132),0)
+def title_plate(text,w=None):
+    """A title in an orange frame, made like "NEW GAME" and "EXTRA MODE"."""
+    h=56; width=measure(text,'title',25.6,.71); x1=6+2+5+width+5+2 # a frame of 2 pixels, 5 from the letters
+    w=w or int(np.ceil(x1))+8; big=mask((w,h),[(text,13,42.6,'title',25.6,.71,'l',0)]); out=np.zeros((h*SS,w*SS),np.float32); bar(out,6,11,x1,48,6); hole=np.zeros_like(out); bar(hole,8,13,x1-2,46,4); frame=np.where(hole>.5,0,out)
     glow=lambda m,near,loss: np.clip((near-loss*np.maximum(0,small(nd.distance_transform_edt(m<.5).astype(np.float32))/SS-.5))/255,0,1) # red, weaker by `loss` with every pixel
     g=1-(1-glow(frame,126,28))*(1-glow(big,145,66)); a=np.zeros((h,w,4),np.float32); a[...,0]=185+.277*np.minimum(255*g,160); a[...,3]=255*g
     comb=honeycomb(h+30,w+9,18.67)[30:,9:,None]; gold=np.array((255,156,0))*(1-comb)+np.array((255,236,0))*comb
-    over(a,grow(big,.5)*.8,(255,10,0)); over(a,small(np.maximum(big,frame)),gold); put(a,0)
+    over(a,grow(big,.5)*.8,(255,10,0)); over(a,small(np.maximum(big,frame)),gold); return a
+# The main page is not in the game either. It is laid out like the mode menu, with buttons and titles of the same make.
+FRONT=[('PLAY','MAIN GAME'),('LOADING','PLEASE WAIT'),('ABOUT','THIS VERSION'),('DOWNLOADS','APPS'),('OTHER GAMES','MORE TO PLAY')]
+@family
+def front():
+    put=lambda a,n: save(a,f'{WEB}/assets/images/FRONT_{n.replace(" ","_")}.png')
+    for text,caption in FRONT:
+        for lit in (0,) if text=='LOADING' else (0,1): put(mode_button(2+lit,text,lit,caption),text+(' LIT' if lit else ''))
+    for text in ('ABOUT','DOWNLOADS','OTHER GAMES'): put(title_plate(text),text+' TITLE')
 @family
 def signs():
     """Place signs. The panel behind the letters is a honeycomb that repeats every 56 columns, so it can be put back exactly; only its fade to the left differs from sign to sign."""
