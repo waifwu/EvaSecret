@@ -39,10 +39,10 @@
 .page h2 { justify-self: start; margin: 0; }
 .page h2 img { width: auto; height: calc(56 * var(--u)); }
 .box { align-self: center; display: flex; flex-direction: column; width: 100%; max-height: 100%; min-height: 0; }
-.box::before, .box::after { content: ""; flex: none; aspect-ratio: 486 / 46; background: url("assets/images/W_DIALG_00.webp") 0 0 / 100% 100%; }
-.box::after { background-image: url("assets/images/W_DIALG_02.webp"); }
+.box::before, .box::after { content: ""; flex: none; aspect-ratio: 486 / 46; background: url("assets/2x/images/W_DIALG_00.webp") 0 0 / 100% 100%; }
+.box::after { background-image: url("assets/2x/images/W_DIALG_02.webp"); }
 .box:has(.body:focus-visible)::before, .box:has(.body:focus-visible)::after { filter: brightness(1.5); }
-.body { overflow: hidden auto; padding: 0.4em calc(var(--wide) * 13 / 486); border: solid transparent; border-width: 0 calc(var(--wide) * 21 / 486); background: url("assets/images/W_DIALG_01.webp") 0 0 / 100% auto repeat-y border-box; scrollbar-width: thin; scrollbar-color: #b56a18 transparent; }
+.body { overflow: hidden auto; padding: 0.4em calc(var(--wide) * 13 / 486); border: solid transparent; border-width: 0 calc(var(--wide) * 21 / 486); background: url("assets/2x/images/W_DIALG_01.webp") 0 0 / 100% auto repeat-y border-box; scrollbar-width: thin; scrollbar-color: #b56a18 transparent; }
 .body > :first-child, .body > [lang] > :first-child { margin-top: 0; }
 .body > :last-child, .body > [lang] > :last-child { margin-bottom: 0; }
 .body h3 { margin: 1.1em 0 0.2em; color: var(--ink); font: 500 1.25em / 1.4 var(--story); }

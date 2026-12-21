@@ -19,6 +19,7 @@ const want = (p, from) => {
   const other = lower.get(p.toLowerCase()); (other ? wrongCase : missing).push(`${p}${other ? `  (on disk: ${other})` : ''}  <- ${from}`);
 };
 const json = n => JSON.parse(read(`data/${n}`)), file = url => decodeURIComponent(url); // the player's addresses are URL-encoded; the files are not
+const shown = (f, folder, from) => want(file(picture(f, folder)), from); // at the address picture() in art.js makes, in assets/2x
 
 // The file names the script holds. Its strings are stored with each byte raised by the string's length and its place in it (Script.str in
 // vm.js); every place a string could start is tried, and what reads as a file name is kept.
@@ -31,16 +32,18 @@ for (let p = 0; p + 4 < script.length; p++) {
 
 // Pictures: every frame images.json lists, under the address art.js makes for it, and an entry there for every picture the script names.
 const images = json('images.json');
-for (const [key, info] of Object.entries(images)) for (const [f] of info.f) if (f) want(file(picture(f)), 'pictures (images.json)'); else notes.push(`${key} in images.json has a frame with no file; nothing may show it`);
+for (const [key, info] of Object.entries(images)) for (const [f] of info.f) if (f) shown(f, '', 'pictures (images.json)'); else notes.push(`${key} in images.json has a frame with no file; nothing may show it`);
 for (const s of named) if (/\.spd$/i.test(s)) { counts.set('pictures the script names, in images.json', (counts.get('pictures the script names, in images.json') ?? 0) + 1); if (!images[Art.key(s)]) missing.push(`images.json entry ${Art.key(s)}  <- the script's ${s}`); }
 // The pause menu's plates, which screens.js lists apart from images.json: the panel, then two plates (lit and unlit) for each of its PLATES.
 const plates = /const PLATES = \[([^\]]*)\]/.exec(read('js/screens.js'))[1].match(/'[^']*'/g).length;
-for (let i = 0; i < 1 + 2 * plates; i++) want(file(picture(`PAUSE_${String(i).padStart(2, '0')}.png`)), 'pause plates (screens.js)');
+for (let i = 0; i < 1 + 2 * plates; i++) shown(`PAUSE_${String(i).padStart(2, '0')}.png`, '', 'pause plates (screens.js)');
+// The player's own sprites (OWN in screens.js), drawn for it in each language, each under that language's folder.
+for (const [, f] of /^const OWN = (\{.*\});/m.exec(read('js/screens.js'))[1].matchAll(/'(\w+\.png)'/g)) for (const t of ['en', 'es', 'ja']) shown(f, `${t}/`, "the player's own sprites (OWN in screens.js)");
 // Movies: the script's, by the name game.js asks for (Art.key, then .mp4), and each translation's own versions.
 for (const s of named) if (/\.sfd$/i.test(s)) want(`assets/movie/${Art.key(s)}.mp4`, 'movies the script plays');
 for (const t of ['en', 'es']) {
   const tr = json(`${t}.json`);
-  for (const f of tr.art ?? []) want(file(picture(f, `${t}/`)), `redrawn pictures (${t}.json)`);
+  for (const f of tr.art ?? []) shown(f, `${t}/`, `redrawn pictures (${t}.json)`);
   for (const m of tr.movies ?? []) want(`assets/movie/${t}/${m}.mp4`, `redrawn movies (${t}.json)`);
 }
 // Sound: the voices voices.json lists. Music and effects the script names by number, worked out only as it runs, so here each such file on

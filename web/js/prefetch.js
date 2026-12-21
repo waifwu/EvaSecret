@@ -6,7 +6,7 @@
 // shows a picture or plays a sound it holds. Videos are left to the video element, which streams them.
 import { lookAhead, needKey } from './lookahead.js';
 
-// How many of each the window holds, well inside the caches: Art keeps 220 pictures, Sound 24 decoded sounds.
+// How many of each the window holds, well inside the caches: Art keeps about 40 full-screen pictures' worth at 2x, Sound 24 decoded sounds.
 export const AHEAD = { picture: 12, voice: 4, effects: 3, music: 2 };
 const AT_ONCE = 2;
 

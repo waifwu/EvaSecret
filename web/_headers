@@ -4,8 +4,8 @@
 # Nothing here matches the page, the styles, the code (js/), the data (data/) or the fonts: those must change together, and a module kept
 # from an older version beside a newer one can stop the game from loading, so Pages' own default has the browser check them each visit.
 
-# The disc's own pictures, sound and movies never change: a month.
-/assets/images/*
+# The disc's own pictures, sound and movies never change: a month. The pictures are the game's own at twice its size, in assets/2x.
+/assets/2x/images/*
   Cache-Control: public, max-age=2592000
 
 /assets/sound/*
@@ -15,7 +15,7 @@
   Cache-Control: public, max-age=2592000
 
 # Pictures and movies redrawn with a translation's lettering are redrawn when its words change: a day.
-/assets/images/:lang/*
+/assets/2x/images/:lang/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
@@ -23,20 +23,24 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
-# The pause menu's plates and the main page's buttons, drawn for this player in every language, go with the code: the plates are numbered by
-# their place in the menu (screens.js), so a new entry renumbers them. Checked each visit, like the code.
-/assets/images/PAUSE_*
+# The pause menu's plates, the main page's buttons and the flowchart's titles, drawn for this player in every language, go with the code: the
+# plates are numbered by their place in the menu (screens.js), so a new entry renumbers them. Checked each visit, like the code.
+/assets/2x/images/PAUSE_*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
-/assets/images/FRONT_*
+/assets/2x/images/FRONT_*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
-/assets/images/:lang/PAUSE_*
+/assets/2x/images/:lang/PAUSE_*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
-/assets/images/:lang/FRONT_*
+/assets/2x/images/:lang/FRONT_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/2x/images/:lang/FLOW_*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate

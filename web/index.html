@@ -13,6 +13,9 @@
 <!-- In the game's own apps (desktop/, android/), which add SecretOfEvangelionApp/<version> to the browser's name, the page opens on the game
      itself, as the other two games' apps do: the main page is never shown (front.css, .in-app), and js/game.js presses Play. -->
 <script>if (/\bSecretOfEvangelionApp\//.test(navigator.userAgent)) document.documentElement.classList.add('in-app');</script>
+<!-- The page's pictures are twice the game's size, from assets/2x, as the game's are (js/art.js). One that is missing gives way to its
+     data-else, as the logo of a language to the game's own title. -->
+<script>addEventListener('error', e => { const img = e.target; if (img.localName === 'img' && img.dataset.else && img.getAttribute('src') !== img.dataset.else) img.src = img.dataset.else; }, true);</script>
 <script type="module" src="js/game.js"></script>
 <!-- The scripts game.js imports, however deep, named here so that the browser asks for them all at once as it reads the page, and not
      a round of imports at a time. The data and the Japanese font game.js then loads are left out: they are 3.5 MB to the main page's
@@ -32,6 +35,8 @@
 <link rel="modulepreload" href="js/art.js">
 <link rel="modulepreload" href="js/clock.js">
 <link rel="modulepreload" href="js/icon.js">
+<link rel="modulepreload" href="js/flow.js">
+<link rel="modulepreload" href="js/memory.js">
 </head>
 <body>
 <main>
@@ -43,24 +48,24 @@
     <video id="movie" class="at" playsinline hidden></video>
     <div id="screens"></div>
     <div id="corner" lang="en">
-      <button id="menu" class="art at" type="button" aria-label="Pause menu" aria-keyshortcuts="Escape P"><img class="normal" src="assets/images/PAUSE_31.webp" width="144" height="32" alt=""><img class="selected" src="assets/images/PAUSE_32.webp" width="144" height="32" alt=""></button>
+      <button id="menu" class="art at" type="button" aria-label="Pause menu" aria-keyshortcuts="Escape P"><img class="normal" src="assets/2x/images/PAUSE_31.webp" width="144" height="32" alt=""><img class="selected" src="assets/2x/images/PAUSE_32.webp" width="144" height="32" alt=""></button>
       <button id="mode" class="at" type="button" hidden><img width="144" height="32" alt=""></button>
     </div>
     <div id="pause"></div>
     <div id="problem" role="alert" lang="en" hidden><p id="problem-text"></p><button id="problem-title" type="button">Back to title screen</button></div>
   </div>
   <div id="intro" lang="en">
-    <div class="scenery"><img src="assets/images/MODE_BG01.webp" width="640" height="448" alt=""></div>
+    <div class="scenery"><img src="assets/2x/images/MODE_BG01.webp" width="640" height="448" alt=""></div>
     <div id="home">
-      <img class="ruler" src="assets/images/MODE01_12.webp" width="510" height="440" alt="">
-      <img class="logo" src="assets/title-en.webp" data-es="assets/title-en.webp" data-ja="assets/title-ja.webp" onerror="if (!this.src.endsWith('/RS02.webp')) this.src = 'assets/images/RS02.webp'" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
+      <img class="ruler" src="assets/2x/images/MODE01_12.webp" width="510" height="440" alt="">
+      <img class="logo" src="assets/2x/title-en.webp" data-es="assets/2x/title-en.webp" data-ja="assets/2x/title-ja.webp" data-else="assets/2x/images/RS02.webp" width="500" height="224" alt="Secret of Evangelion" fetchpriority="high">
       <nav aria-label="Main page" data-say="main">
-        <button id="begin" class="plate" type="button" disabled aria-label="Loading"><img class="wait" src="assets/images/FRONT_LOADING.webp" data-es="assets/images/es/FRONT_LOADING.webp" data-ja="assets/images/ja/FRONT_LOADING.webp" width="208" height="72" alt=""><img class="normal" src="assets/images/FRONT_PLAY.webp" data-es="assets/images/es/FRONT_PLAY.webp" data-ja="assets/images/ja/FRONT_PLAY.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_PLAY_LIT.webp" data-es="assets/images/es/FRONT_PLAY_LIT.webp" data-ja="assets/images/ja/FRONT_PLAY_LIT.webp" width="208" height="72" alt=""></button>
-        <a class="plate" href="#about" aria-label="About" data-say="about"><img class="normal" src="assets/images/FRONT_ABOUT.webp" data-es="assets/images/es/FRONT_ABOUT.webp" data-ja="assets/images/ja/FRONT_ABOUT.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ABOUT_LIT.webp" data-es="assets/images/es/FRONT_ABOUT_LIT.webp" data-ja="assets/images/ja/FRONT_ABOUT_LIT.webp" width="208" height="72" alt=""></a>
-        <a class="plate" href="#downloads" aria-label="Downloads" data-say="downloads"><img class="normal" src="assets/images/FRONT_DOWNLOADS.webp" data-es="assets/images/es/FRONT_DOWNLOADS.webp" data-ja="assets/images/ja/FRONT_DOWNLOADS.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_DOWNLOADS_LIT.webp" data-es="assets/images/es/FRONT_DOWNLOADS_LIT.webp" data-ja="assets/images/ja/FRONT_DOWNLOADS_LIT.webp" width="208" height="72" alt=""></a>
-        <a class="plate" href="#games" aria-label="Other games" data-say="games"><img class="normal" src="assets/images/FRONT_OTHER_GAMES.webp" data-es="assets/images/es/FRONT_OTHER_GAMES.webp" data-ja="assets/images/ja/FRONT_OTHER_GAMES.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_OTHER_GAMES_LIT.webp" data-es="assets/images/es/FRONT_OTHER_GAMES_LIT.webp" data-ja="assets/images/ja/FRONT_OTHER_GAMES_LIT.webp" width="208" height="72" alt=""></a>
+        <button id="begin" class="plate" type="button" disabled aria-label="Loading"><img class="wait" src="assets/2x/images/FRONT_LOADING.webp" data-es="assets/2x/images/es/FRONT_LOADING.webp" data-ja="assets/2x/images/ja/FRONT_LOADING.webp" width="208" height="72" alt=""><img class="normal" src="assets/2x/images/FRONT_PLAY.webp" data-es="assets/2x/images/es/FRONT_PLAY.webp" data-ja="assets/2x/images/ja/FRONT_PLAY.webp" width="208" height="72" alt=""><img class="selected" src="assets/2x/images/FRONT_PLAY_LIT.webp" data-es="assets/2x/images/es/FRONT_PLAY_LIT.webp" data-ja="assets/2x/images/ja/FRONT_PLAY_LIT.webp" width="208" height="72" alt=""></button>
+        <a class="plate" href="#about" aria-label="About" data-say="about"><img class="normal" src="assets/2x/images/FRONT_ABOUT.webp" data-es="assets/2x/images/es/FRONT_ABOUT.webp" data-ja="assets/2x/images/ja/FRONT_ABOUT.webp" width="208" height="72" alt=""><img class="selected" src="assets/2x/images/FRONT_ABOUT_LIT.webp" data-es="assets/2x/images/es/FRONT_ABOUT_LIT.webp" data-ja="assets/2x/images/ja/FRONT_ABOUT_LIT.webp" width="208" height="72" alt=""></a>
+        <a class="plate" href="#downloads" aria-label="Downloads" data-say="downloads"><img class="normal" src="assets/2x/images/FRONT_DOWNLOADS.webp" data-es="assets/2x/images/es/FRONT_DOWNLOADS.webp" data-ja="assets/2x/images/ja/FRONT_DOWNLOADS.webp" width="208" height="72" alt=""><img class="selected" src="assets/2x/images/FRONT_DOWNLOADS_LIT.webp" data-es="assets/2x/images/es/FRONT_DOWNLOADS_LIT.webp" data-ja="assets/2x/images/ja/FRONT_DOWNLOADS_LIT.webp" width="208" height="72" alt=""></a>
+        <a class="plate" href="#games" aria-label="Other games" data-say="games"><img class="normal" src="assets/2x/images/FRONT_OTHER_GAMES.webp" data-es="assets/2x/images/es/FRONT_OTHER_GAMES.webp" data-ja="assets/2x/images/ja/FRONT_OTHER_GAMES.webp" width="208" height="72" alt=""><img class="selected" src="assets/2x/images/FRONT_OTHER_GAMES_LIT.webp" data-es="assets/2x/images/es/FRONT_OTHER_GAMES_LIT.webp" data-ja="assets/2x/images/ja/FRONT_OTHER_GAMES_LIT.webp" width="208" height="72" alt=""></a>
       </nav>
-      <button id="tongue" class="plate" type="button" disabled aria-label="Language: English" data-say="tongue"><img class="normal" src="assets/images/FRONT_ENGLISH.webp" data-es="assets/images/es/FRONT_SPANISH.webp" data-ja="assets/images/ja/FRONT_JAPANESE.webp" width="208" height="72" alt=""><img class="selected" src="assets/images/FRONT_ENGLISH_LIT.webp" data-es="assets/images/es/FRONT_SPANISH_LIT.webp" data-ja="assets/images/ja/FRONT_JAPANESE_LIT.webp" width="208" height="72" alt=""></button>
+      <button id="tongue" class="plate" type="button" disabled aria-label="Language: English" data-say="tongue"><img class="normal" src="assets/2x/images/FRONT_ENGLISH.webp" data-es="assets/2x/images/es/FRONT_SPANISH.webp" data-ja="assets/2x/images/ja/FRONT_JAPANESE.webp" width="208" height="72" alt=""><img class="selected" src="assets/2x/images/FRONT_ENGLISH_LIT.webp" data-es="assets/2x/images/es/FRONT_SPANISH_LIT.webp" data-ja="assets/2x/images/ja/FRONT_JAPANESE_LIT.webp" width="208" height="72" alt=""></button>
       <p id="intro-note" role="status">
         <span lang="en"><span class="keys">Click or press Enter for the next line. Esc opens the pause menu, where you save. Hold Ctrl to fast-forward.</span><span class="touch">Tap for the next line. Swipe down or tap the top right corner for the pause menu, where you save. Touch and hold to fast-forward.</span></span>
         <span lang="es"><span class="keys">Haz clic o presiona Enter para pasar a la siguiente línea. Esc abre el menú de pausa, donde puedes guardar. Mantén presionado Ctrl para avanzar rápido.</span><span class="touch">Toca para pasar a la siguiente línea. Desliza hacia abajo o toca la esquina superior derecha para abrir el menú de pausa, donde puedes guardar. Mantén presionado el dedo para avanzar rápido.</span></span>
@@ -69,7 +74,7 @@
     </div>
 
     <section id="about" class="page" aria-labelledby="about-title" hidden>
-      <h2 id="about-title"><img src="assets/images/FRONT_ABOUT_TITLE.webp" data-es="assets/images/es/FRONT_ABOUT_TITLE.webp" data-ja="assets/images/FRONT_ABOUT_TITLE.webp" width="119" height="56" alt="About" data-say="about"></h2>
+      <h2 id="about-title"><img src="assets/2x/images/FRONT_ABOUT_TITLE.webp" data-es="assets/2x/images/es/FRONT_ABOUT_TITLE.webp" data-ja="assets/2x/images/FRONT_ABOUT_TITLE.webp" width="119" height="56" alt="About" data-say="about"></h2>
       <div class="box"><div class="body">
         <div lang="en">
           <h3>What this is</h3>
@@ -159,11 +164,11 @@
           <p>ChromeなどのChromium系ブラウザで遊んでください。SafariとFirefoxでは動作を確認していません。</p>
         </div>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/2x/images/en/MODE01_08.webp" data-es="assets/2x/images/es/MODE01_08.webp" data-ja="assets/2x/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/2x/images/en/MODE01_09.webp" data-es="assets/2x/images/es/MODE01_09.webp" data-ja="assets/2x/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
 
     <section id="downloads" class="page" aria-labelledby="downloads-title" hidden>
-      <h2 id="downloads-title"><img src="assets/images/FRONT_DOWNLOADS_TITLE.webp" data-es="assets/images/es/FRONT_DOWNLOADS_TITLE.webp" data-ja="assets/images/FRONT_DOWNLOADS_TITLE.webp" width="198" height="56" alt="Downloads" data-say="downloads"></h2>
+      <h2 id="downloads-title"><img src="assets/2x/images/FRONT_DOWNLOADS_TITLE.webp" data-es="assets/2x/images/es/FRONT_DOWNLOADS_TITLE.webp" data-ja="assets/2x/images/FRONT_DOWNLOADS_TITLE.webp" width="198" height="56" alt="Downloads" data-say="downloads"></h2>
       <div class="box"><div class="body">
         <!-- Each is a file of the newest release, under a name that is the same in every release (docs/maintenance.md, Apps). -->
         <div lang="en">
@@ -194,11 +199,11 @@
           </dl>
         </div>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/2x/images/en/MODE01_08.webp" data-es="assets/2x/images/es/MODE01_08.webp" data-ja="assets/2x/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/2x/images/en/MODE01_09.webp" data-es="assets/2x/images/es/MODE01_09.webp" data-ja="assets/2x/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
 
     <section id="games" class="page" aria-labelledby="games-title" hidden>
-      <h2 id="games-title"><img src="assets/images/FRONT_OTHER_GAMES_TITLE.webp" data-es="assets/images/es/FRONT_OTHER_GAMES_TITLE.webp" data-ja="assets/images/FRONT_OTHER_GAMES_TITLE.webp" width="218" height="56" alt="Other games" data-say="games"></h2>
+      <h2 id="games-title"><img src="assets/2x/images/FRONT_OTHER_GAMES_TITLE.webp" data-es="assets/2x/images/es/FRONT_OTHER_GAMES_TITLE.webp" data-ja="assets/2x/images/FRONT_OTHER_GAMES_TITLE.webp" width="218" height="56" alt="Other games" data-say="games"></h2>
       <div class="box"><div class="body">
         <ul class="games" lang="en">
           <li><a href="https://ayanami.date/"><strong>Girlfriend of Steel</strong> <span>Evangelion visual novel, for browser, Windows, Mac and Android</span></a></li>
@@ -213,7 +218,7 @@
           <li><a href="https://second.ayanami.date/"><strong>鋼鉄のガールフレンド2nd</strong> <span>エヴァンゲリオンのアドベンチャーゲーム。ブラウザ、Windows、Mac、Androidで遊べます。</span></a></li>
         </ul>
       </div></div>
-      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/images/en/MODE01_08.webp" data-es="assets/images/es/MODE01_08.webp" data-ja="assets/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/images/en/MODE01_09.webp" data-es="assets/images/es/MODE01_09.webp" data-ja="assets/images/MODE01_09.webp" width="96" height="48" alt=""></button>
+      <button class="plate back" type="button" aria-label="Back" data-say="back"><img class="normal" src="assets/2x/images/en/MODE01_08.webp" data-es="assets/2x/images/es/MODE01_08.webp" data-ja="assets/2x/images/MODE01_08.webp" width="96" height="48" alt=""><img class="selected" src="assets/2x/images/en/MODE01_09.webp" data-es="assets/2x/images/es/MODE01_09.webp" data-ja="assets/2x/images/MODE01_09.webp" width="96" height="48" alt=""></button>
     </section>
   </div>
   <script>

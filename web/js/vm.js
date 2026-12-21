@@ -73,7 +73,8 @@ export function strings(vars, id, raw, a) {
   return false;
 }
 
-// `host` supplies text(string) and command(id, args); either may return a promise the script waits for. The run ends after `limit` steps.
+// `host` supplies text(string) and command(id, args); either may return a promise the script waits for. It may also have enter(label),
+// told of every call by name. The run ends after `limit` steps.
 export class VM {
   constructor(script, vars, host) { Object.assign(this, { script, vars, host, pc: 0, stack: [], calls: [], marks: [], steps: 0, limit: Infinity }); }
   value(x) { return x !== null && typeof x === 'object' ? this.vars.read(x.scope, x.type, x.at) : x; }
@@ -111,7 +112,7 @@ export class VM {
         case 0x0d: { const b = this.num(pop()); S.push(this.num(S[S.length - 1]) === b ? 1 : 0); break; }
         case 0x0e: if (!this.calls.length) { this.stopped = true; break; } this.pc = this.calls.pop(); break;
         case 0x15: this.goto(this.value(pop())); break;
-        case 0x16: { const label = this.value(pop()); this.calls.push(this.pc); this.goto(label); break; }
+        case 0x16: { const label = this.value(pop()); this.calls.push(this.pc); this.goto(label); this.host.enter?.(label); break; } // how the game calls the scene of a card
         case 0x10: case 0x11: throw new Error('Scripts in other files are only used by the debug menu');
         case 0x82: S.push(-this.num(pop()) | 0); break;
         case 0x8a: S.push(~this.num(pop())); break;

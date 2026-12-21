@@ -14,16 +14,27 @@ The browser runs the original compiled script, `web/data/SOE.G2`. The menus, map
 | Scene rendering and animation | [stage.js](../web/js/stage.js), [art.js](../web/js/art.js) |
 | Dialogue, choices and history | [messages.js](../web/js/messages.js), [story-text.js](../web/js/story-text.js) |
 | Map, gauges, chapter results and menus | [console.js](../web/js/console.js), [screens.js](../web/js/screens.js) |
+| Flowchart, read text and scene replays | [flow.js](../web/js/flow.js), [memory.js](../web/js/memory.js) |
 | Audio playback and ADX decoding | [sound.js](../web/js/sound.js), [adx.js](../web/js/adx.js) |
 | Main menu, phone layout and touch gestures | [index.html](../web/index.html), [front.css](../web/front.css), [front.js](../web/js/front.js), [phone.js](../web/js/phone.js) |
 
 The pause menu stops the story clock, voices, effects and video while the music continues. The load screen includes an autosave and a chapter checkpoint. Saves also record progress in the scenario chart and picture album.
 
+### Flowchart and read text
+
+At startup [flow.js](../web/js/flow.js) reads the whole script once, in about 15 ms. It lists the 10,984 places a player can read: lines, words set inside a line (command `0x100a`) and movies (`0x16a0`). It builds each chapter from `CHAPTER_DATA`, `CARD_PACK_DATA` and `cardValInfo`, and follows every scene from its label to its return. That walk finds the scene’s story choices and the `$next_chapter` values that link the chapters. It leaves out what only the developers can reach: choices worded as debug ones, and the five blocks guarded by `$flag[849] == 1`, a flag that only `DebugGameMenu2` sets.
+
+[memory.js](../web/js/memory.js) keeps a bit per readable place in `soe.read`, the scenes played in `soe.scenes` and the answers picked in `soe.picks`. A new `SOE.G2` with a different number of readable places starts the read record afresh. Each scene’s starting state, up to about 1 KB of variables plus the music, the windows and their frames, goes to the `scenes` store of the IndexedDB database `soe`, since 623 of them would not fit in `localStorage`.
+
+The flowchart itself is `flowchart()` in [screens.js](../web/js/screens.js). Every hexagon sits in a cell of the `CHT_BG` honeycomb: cell (c, r), with c + r even, is centred at x = 2.5 + 35c, y = 17.5 + 20r, and `CS_HEX` drawn at 0.82 fits inside it. The whole-story view places each chapter by hand in `WHOLE`, with `HUB` naming the empty cell where a chapter’s endings branch, since the story’s shape never changes. A chapter page is laid out from its stages: main scenes down column 2, up to three other scenes along the row in columns 4, 6 and 8, and any more half a row lower in columns 5, 7 and 9. A chapter counts as cleared when the game’s own flag is set or its last main scene has been played. The panel’s words, like those of the question boxes and the save screens, are paragraphs kept for screen readers; `ink()` paints them on a canvas at the game’s 640 × 448, as [story-text.js](../web/js/story-text.js) does for the dialogue, so they scale up with the pictures.
+
+The VM tells `game.js` when the game loop calls a scene (opcode `0x16`). To replay one, `game.js` stops the title script, loads that starting state and runs the scene’s label until it returns. The script draws the windows’ frames (layers 80 and 81) only once, in `Platform_Start`, so a cleared stage keeps them, and a replay puts back the frames the scene started with; a scene played before this player kept starting states gets them from the script’s own `MSG_WINDOW2_ON` and `MSG_WINDOW_ON`. It then restores the variables and restarts the title script, which `chartAt` sends straight through Extra to the flowchart. Saving is off during a replay, and any request for the map, the title or a save screen ends it.
+
 ### Startup
 
 [The page head](../web/index.html) uses `modulepreload` so the browser can fetch the dependencies of `game.js` together. Run `node web/test/preload.mjs` after changing imports.
 
-Preloading the game data and Japanese font would add about 3.5 MB of early requests alongside 400 KB of menu images. In local tests, requesting those files at normal priority saved 0.2 seconds on data loading but delayed the logo by 0.5 seconds. The page currently preloads the scripts and lets the player request the data.
+Preloading the game data and Japanese font would add about 3.5 MB of early requests alongside 400 KB of menu images. The menu images are now about 900 KB at 2x, so the measurements below predate them. In local tests, requesting those files at normal priority saved 0.2 seconds on data loading but delayed the logo by 0.5 seconds. The page currently preloads the scripts and lets the player request the data.
 
 | Preload strategy | Logo visible | Menu images loaded | Game data loaded |
 | --- | ---: | ---: | ---: |
@@ -50,19 +61,27 @@ Keep the disc, extracted files, translation sources and generated assets outside
 | `program_tables.py` | Read map and chart data from `disc/SLPM_665.69` |
 | `convert_movies.sh` | Convert movies to MP4 |
 | `make_font.py` | Recover the original character set in `web/assets/letters.ttf` |
-| `pack_images.py` | Convert PNG masters to lossless WebP and verify the results |
+| `upscale.py` | Upscale every PNG master to twice its size with waifu2x |
+| `pack_images.py` | Convert the upscaled PNG masters to WebP and verify the results |
 
-Keep original PNGs in `data_bin/images/` and redrawn versions in `data_bin/redrawn/`. With `cwebp`, `dwebp` and FFmpeg installed, repack changed images with the following command.
+### Pictures
+
+Keep original PNGs in `data_bin/images/` and redrawn versions in `data_bin/redrawn/`. The site has only pictures at twice the game's size, in `web/assets/2x/`, laid out as `data_bin/redrawn/` is: `images/` for the game's own, `images/en/`, `images/es/` and `images/ja/` for redrawn lettering, and the main page's logos beside them. The image tables keep their original PNG names. The player requests the matching WebP files at runtime. The English place names in `web/data/places.json` are maintained by hand.
+
+`upscale.py` makes 2x masters in `data_bin/2x/` from both sets, with [waifu2x-ncnn-vulkan](https://github.com/nihui/waifu2x-ncnn-vulkan) (the cunet model, noise level 0). It keeps the release in `data_bin/upscalers/waifu2x/`. It upscales the colour and the transparency apart, keeps fully clear and fully solid areas exactly so, and checks each result against its master. It reports any result that matches its master less closely than 30 dB. The only one is `TST`, a test pattern of one-pixel lines that the script never shows. With `cwebp`, `dwebp` and FFmpeg installed, `pack_images.py` then makes the WebP files. Both tools only remake what is missing or older than its master, so after redrawing art, run both:
 
 ```sh
+uv run --with pillow --with numpy --with scipy python3 web/tools/upscale.py data_bin
 python3 web/tools/pack_images.py data_bin web
 ```
 
-The image tables keep their original PNG names. The player requests the matching WebP files at runtime. The English place names in `web/data/places.json` are maintained by hand.
+`pack_images.py` keeps the pictures at WebP quality 90 with exact transparency: 82 MB for all 2,892. Each must match its master to within 36 dB. About one in twelve does not, mostly small interface pieces in strong colours, and those are packed lossless. `node web/test/names.mjs` checks that every picture is there. The comparison of upscalers that led to waifu2x is in `data_bin/upscale-compare/`.
+
+The player paints at twice the game's resolution: 1280 × 896 pixels for the 640 × 448 screen. Positions and sizes stay in game pixels, so each frame is drawn at the `w` and `h` that `images.json` gives it, never at its picture's own size. The canvases, the story text and the menus' words all paint at `SCALE` from [art.js](../web/js/art.js).
 
 ### Fonts
 
-The player draws selectable text at 640 × 448 using [Inter Medium](../web/fonts/Inter-OFL.txt) and [Noto Sans JP Medium](../web/fonts/NotoSansJP-OFL.txt). After changing Japanese menu text, rebuild the font subset with fontTools and the Noto Sans JP variable font.
+The player lays out selectable text at 640 × 448 and paints it at twice that, using [Inter Medium](../web/fonts/Inter-OFL.txt) and [Noto Sans JP Medium](../web/fonts/NotoSansJP-OFL.txt). After changing Japanese menu text, rebuild the font subset with fontTools and the Noto Sans JP variable font.
 
 ```sh
 python3 web/tools/japanese_font.py data_bin/fonts/NotoSansJP-VariableFont_wght.ttf
@@ -90,18 +109,19 @@ The builders check coverage, spelling conventions and dialogue length. Run `pyth
 
 The lettering tools use macOS fonts, Pillow, NumPy and SciPy. Movie processing also requires FFmpeg. Source text lives in `data_bin/translation/art*.json`.
 
-- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu.
+- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu. The `flow` argument draws the flowchart’s Extra button and title, `FLOW_00` to `FLOW_02`, in each language’s folder. The game has no such pictures, so `images.json` doesn’t list them and [screens.js](../web/js/screens.js) loads them by name.
 - `english_scenes.py` redraws lettering within scenes. `english_credits.py` handles the ending credits.
 - For the opening movie, run `english_logo.py` to generate frames in `web/assets/movie/en/logo_op/`, then run `english_movies.py` with `EVA_OP` to composite them.
 
 ```sh
 python3 web/tools/english_art.py data_bin web pause
 python3 web/tools/english_art.py data_bin web front
+python3 web/tools/english_art.py data_bin web flow
 python3 web/tools/english_art.py data_bin web --es
 python3 web/tools/english_art.py data_bin web --ja
 ```
 
-Translated assets retain the original filenames under language folders in `web/assets/images/` and `web/assets/movie/`. Spanish uses English artwork where a Spanish version is unavailable. Both translations fall back to the original assets.
+These tools write PNG masters to `data_bin/redrawn/`; run `upscale.py` and `pack_images.py` afterwards, as under [Pictures](#pictures). Translated assets retain the original filenames under language folders in `web/assets/2x/images/` and `web/assets/movie/`. Spanish uses English artwork where a Spanish version is unavailable. Both translations fall back to the original assets.
 
 ## Tests
 
@@ -132,7 +152,7 @@ npx wrangler pages deploy web --project-name evasecret
 
 - **Video seeking.** Use [secret.ayanami.date](https://secret.ayanami.date/) for playback. The custom domain returned partial responses to MP4 byte-range requests in testing. The default Pages address returned whole files.
 - **Missing files.** Keep [404.html](../web/404.html) so missing assets return HTTP 404 instead of the home page.
-- **Upload limits.** The site has about 10,000 files. The largest movie is 23.1 MiB, close to the [25 MiB file limit](https://developers.cloudflare.com/pages/platform/limits/).
+- **Upload limits.** The site has about 10,000 files, of the 20,000 Pages allows. The largest movie is 23.1 MiB, close to the [25 MiB file limit](https://developers.cloudflare.com/pages/platform/limits/).
 - **Caching.** [\_headers](../web/_headers) caches original images, audio and movies for 30 days and translated artwork and movies for one day. Menu buttons, scripts, data and fonts revalidate on each visit. Keep the zone’s Browser Cache TTL set to **Respect Existing Headers**.
 
 ## Apps

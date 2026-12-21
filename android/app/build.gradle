@@ -82,7 +82,7 @@ android {
 
 tasks.named('preBuild') {
     doFirst {
-        if (!new File(site, 'assets/images/FC03.webp').exists() || !new File(site, 'data/SOE.G2').exists()) {
+        if (!new File(site, 'assets/2x/images/FC03.webp').exists() || !new File(site, 'data/SOE.G2').exists()) {
             throw new GradleException("The game's files are not in ${site} (assets/, data/): see the README.")
         }
         if (!icon.exists()) {

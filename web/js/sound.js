@@ -10,14 +10,15 @@ export const voiceFile = clip => `VOICE/${clip}.adx`;
 export class Sound {
   // Voices and the scene's effects have an audio context of their own, which stands still in a pause. Music and the menus' sounds play on.
   constructor(levels = {}) {
-    this.scene = new AudioContext(); this.steady = new AudioContext(); this.playing = new Map(); this.clips = new Map(); this.jobs = new Map(); this.next = 0; this.level = { ...LEVELS, ...levels }; this.bus = {};
+    this.scene = new AudioContext(); this.steady = new AudioContext(); this.playing = new Map(); this.clips = new Map(); this.jobs = new Map(); this.next = 0; this.level = { ...LEVELS, ...levels }; this.bus = {}; this.held = {};
     for (const [k, ctx] of [['voice', this.scene], ['effects', this.scene], ['music', this.steady], ['menu', this.steady]]) { this.bus[k] = ctx.createGain(); this.bus[k].connect(ctx.destination); }
     for (const k in LEVELS) this.volume(k, this.level[k]);
     this.worker = new Worker(new URL('./adx-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const job = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? job.reject(new Error(data.error)) : job.resolve(data.sound); };
   }
   volume(kind, level) { this.level[kind] = level; for (const k of kind === 'effects' ? ['effects', 'menu'] : [kind]) this.bus[k].gain.value = level * level; } // squared, so equal steps sound equal
-  hold(on, part = 'scene') { (on ? this[part].suspend() : this[part].resume()).catch(e => console.warn(e.message)); }
+  // Holds nest: a part plays again only once everything that held it has let go (the pause menu, the question before skipping, a hidden page, a film).
+  hold(on, part = 'scene') { const n = this.held[part] = Math.max(0, (this.held[part] ?? 0) + (on ? 1 : -1)); if (n === (on ? 1 : 0)) (on ? this[part].suspend() : this[part].resume()).catch(e => console.warn(e.message)); }
   clip(path) {
     let c = this.clips.get(path); if (c) { this.clips.delete(path); this.clips.set(path, c); return c; }
     c = (async () => {

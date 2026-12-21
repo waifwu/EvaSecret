@@ -26,7 +26,7 @@ class Part {
   *fade(to, by) { while (this.alpha !== to) { this.alpha = towards(this.alpha, to, by); yield; } if (!to) this.shown = false; }
   close(by) { if (this.shown) this.run(this.fade(0, by)); }
   put(ctx, name, frame, x, y, { tint = WHITE, alpha = 1, sx = 1, sy = 1, turn = 0, dx = 0, dy = 0 } = {}) {
-    const f = this.S[name].frames[frame], a = this.alpha * alpha; if (a <= 0 || !sx || !sy) return; ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.translate(x + dx, y + dy); if (turn) ctx.rotate(turn); ctx.scale(sx, sy); ctx.drawImage(shade(f, tint), f.x, f.y); ctx.restore();
+    const f = this.S[name].frames[frame], a = this.alpha * alpha; if (a <= 0 || !sx || !sy) return; ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.translate(x + dx, y + dy); if (turn) ctx.rotate(turn); ctx.scale(sx, sy); ctx.drawImage(shade(f, tint), f.x, f.y, f.w, f.h); ctx.restore();
   }
 }
 
@@ -87,7 +87,7 @@ class Cards extends Part {
     this.back.advance(ticks); this.back.draw(ctx, 0, 0, { alpha: this.alpha }); for (const f of [21, 20, 19]) this.put(ctx, 'CS_00', f, 474, 182);
     for (const p of this.list) if (p.on) {
       const d = Math.abs(p.y - 182), t = Math.min(1, d / 51), alpha = p.gather && d < 51 ? d * 0.0137 : 1 - 0.3 * d / 51; if (alpha <= 0) continue;
-      ctx.save(); ctx.globalAlpha = Math.min(this.alpha, alpha); ctx.translate(474, p.y); ctx.scale(p.sx ?? this.width(p), p.sy ?? 1); ctx.drawImage(shade(p.frame, [1 - 0.5 * t, 0.5 + 0.5 * t, 0.16 + 0.84 * t]), p.frame.x, p.frame.y); ctx.restore();
+      ctx.save(); ctx.globalAlpha = Math.min(this.alpha, alpha); ctx.translate(474, p.y); ctx.scale(p.sx ?? this.width(p), p.sy ?? 1); ctx.drawImage(shade(p.frame, [1 - 0.5 * t, 0.5 + 0.5 * t, 0.16 + 0.84 * t]), p.frame.x, p.frame.y, p.frame.w, p.frame.h); ctx.restore();
     }
     const f = this.flash, g = this.ghost, n = this.number; if (f) this.put(ctx, 'PLCXXX', 0, 474, f.y, f);
     this.put(ctx, 'CS_G1', 20, 540, 387); this.put(ctx, 'CS_G1', this.left, 540, 387, { sx: n, sy: n, tint: [n, n, n] }); this.put(ctx, 'CS_G1', this.low[0] < this.left ? 21 : this.low[1] < this.left ? 22 : 23, 540, 387);
@@ -102,7 +102,7 @@ class Cards extends Part {
 }
 
 // One hexagon per scene of the chapter. `state` is 0 to 5 for a scene already seen (its kind), -1 still open, -2 out of reach.
-const FILL = { 0: [0, 0.8, 0.35], 1: [0.45, 0.5, 0.7], 2: [0.45, 0.5, 0.7], 3: [0.45, 0.5, 0.7], 4: [0.45, 0.5, 0.7], 5: [0.59, 0.59, 0.59], [-1]: WHITE, [-2]: [0.2, 0.2, 0.2] };
+export const FILL = { 0: [0, 0.8, 0.35], 1: [0.45, 0.5, 0.7], 2: [0.45, 0.5, 0.7], 3: [0.45, 0.5, 0.7], 4: [0.45, 0.5, 0.7], 5: [0.59, 0.59, 0.59], [-1]: WHITE, [-2]: [0.2, 0.2, 0.2] };
 const ANGLES = [...Array.from({ length: 16 }, (_, i) => i * 0.2), Math.PI, ...Array.from({ length: 15 }, (_, i) => -3 + i * 0.2), 0];
 class Story extends Part {
   reset() { super.reset(); this.cells = []; this.rings = []; this.states ??= {}; }

@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.resolve(process.env.SOE_SITE_DIR || path.join(HERE, '..', '..', 'web'));
 // The picture, as web/js/icon.js names it
-const FACE = path.join(SITE, 'assets', 'images', 'FC03.webp');
+const FACE = path.join(SITE, 'assets', '2x', 'images', 'FC03.webp');
 // As in web/js/icon.js, in shares of the picture (160 x 160 pixels in the game): from her fringe to her chin and no
 // wider than her cheeks
 const CROP = { x: 46 / 160, y: 58 / 160, size: 61 / 160 };

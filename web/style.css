@@ -37,7 +37,7 @@ button:disabled { cursor: default; }
 
 /* Layout and paint in game pixels, then scale the complete layer with #picture. */
 #stage .story-layer { --u: 1px; position: absolute; inset: 0; width: 640px; height: 448px; transform-origin: top left; transform: scale(var(--scale, 1)); }
-.story-ink { position: absolute; inset: 0; pointer-events: none; }
+.story-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* it holds SCALE pixels to a game pixel (js/art.js) */
 .story-layer :is(.message, .lines, .choice) { -webkit-text-fill-color: transparent; }
 .story-layer ::selection { background: rgb(80 140 220 / .6); }
 
@@ -96,6 +96,8 @@ button:disabled { cursor: default; }
 .words { position: absolute; margin: 0; left: calc(var(--x) * var(--u)); top: calc((var(--y) - var(--line) / 2 - var(--size) / 2) * var(--u)); font: 500 calc(var(--size) * var(--u)) / calc(var(--line) * var(--u)) var(--story); white-space: pre; pointer-events: none; filter: var(--rim); }
 .words:is(:lang(en), :lang(es)) { font-size: calc(0.9 * var(--size) * var(--u)); }
 .words.middle { left: 0; width: 100%; text-align: center; }
+.words.mid { translate: -50% 0; } /* --x is its middle */
+.inked .words { -webkit-text-fill-color: transparent; filter: none; } /* painted by ink() in screens.js */
 
 /* Every language shows 16 lines of history in the 396-pixel viewport. */
 .history { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.68), #000); cursor: pointer; }

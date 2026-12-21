@@ -1,22 +1,26 @@
 // The picture: numbered sprite layers with cross-fades, moves, cinema bars and screen shake.
-import { Reel } from './art.js';
+import { Reel, SCALE } from './art.js';
 import { now } from './clock.js';
 export const WIDTH = 640, HEIGHT = 448, TICK = 1000 / 60;
 const clamp = v => Math.max(0, Math.min(1, v));
 const BARS = 40 * TICK; // how long the cinema bars take to slide in or out
+const FRAMES = [80, 81]; // the layers that hold the message windows' frames (clear())
 // "gd\sys\w_slct.spd;C6" is animation or frame 6 of W_SLCT; "<SPD:1>;A0" is whatever was preloaded as number 1, in `preset`.
 export const parse = (file, preset) => { const [name, part] = file.split(';'), slot = /^<SPD:(\d+)>$/i.exec(name); return { file: slot ? preset.get(+slot[1]) : name, index: part ? parseInt(part.slice(1), 10) || 0 : 0 }; };
 
 export class Stage {
   // `windowOn(n)` tells whether message window n is on screen; some layers only show with their window.
   constructor(canvas, art, windowOn) {
-    canvas.width = WIDTH; canvas.height = HEIGHT;
+    canvas.width = WIDTH * SCALE; canvas.height = HEIGHT * SCALE; // positions stay in game pixels (art.js)
     Object.assign(this, { canvas, art, windowOn, ctx: canvas.getContext('2d', { alpha: false }), preset: new Map(), last: now() }); this.clear();
     const loop = real => { this.draw(now(real)); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
-  // The script ties layers to windows once, when the game starts, so those ties outlive a reset.
+  // The script ties layers to windows once, when the game starts, so those ties outlive a reset: the frames of the two windows (80 and 81,
+  // MSG_WINDOW_ON and MSG_WINDOW2_ON) and the faces beside them (82 and 83). It draws the frames then too, and only a few scenes draw them
+  // again, so the frames stay as well, as they do on the console when the game goes back to the title.
   clear() {
-    const ties = [...this.layers?.values() ?? []].filter(l => l.bind); this.layers = new Map(); for (const { n, bind } of ties) this.layer(n).bind = bind;
+    const ties = [...this.layers?.values() ?? []].filter(l => l.bind); this.layers = new Map();
+    for (const { n, bind, now: pic, x, y, effect } of ties) Object.assign(this.layer(n), { bind }, FRAMES.includes(n) && { now: pic, x, y, effect });
     this.effects ??= new Map(); this.prompt = null; this.bars = { on: false, start: -Infinity }; this.shaking = null; this.console?.clear();
   }
   layer(n) { let l = this.layers.get(n); if (!l) this.layers.set(n, l = { n, now: null, old: null, x: 0, y: 0, effect: 100, bind: null }); return l; }
@@ -52,7 +56,7 @@ export class Stage {
 
   draw(time) {
     const { ctx } = this, ticks = Math.max(0, Math.min((time - this.last) / TICK, 30)); this.last = time;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
     const s = this.shaking;
     if (s) {
       const t = time - s.start, left = 1 - t / (s.period * s.count);
@@ -78,9 +82,12 @@ export class Stage {
   save() {
     return { bars: this.bars.on, effects: [...this.effects], preset: [...this.preset], layers: [...this.layers.values()].map(l => { const p = l.now && { ...l.now, ...l.move?.end }; return { n: l.n, x: l.x, y: l.y, effect: l.effect, bind: l.bind, pic: p && { file: p.file, x: p.x, y: p.y, sx: p.sx, sy: p.sy } }; }) };
   }
-  async restore(s) {
-    this.clear(); this.effects = new Map(s.effects); this.preset = new Map(s.preset); this.bars = { on: s.bars, start: -Infinity };
-    const pics = await Promise.all(s.layers.map(async ({ pic }) => { if (!pic) return null; const w = this.parse(pic.file), sprite = await this.art.load(w.file); return { ...pic, key: `${sprite.name};${w.index}`, reel: new Reel(sprite, w.index) }; }));
-    s.layers.forEach((l, i) => this.layers.set(l.n, { n: l.n, x: l.x, y: l.y, effect: l.effect, bind: l.bind, now: pics[i], old: null }));
+  async restore(s) { this.clear(); this.effects = new Map(s.effects); this.preset = new Map(s.preset); this.bars = { on: s.bars, start: -Infinity }; await this.lay(s.layers); }
+  // Saved layers, put back as they were.
+  async lay(layers) {
+    const pics = await Promise.all(layers.map(async ({ pic }) => { if (!pic) return null; const w = this.parse(pic.file), sprite = await this.art.load(w.file); return { ...pic, key: `${sprite.name};${w.index}`, reel: new Reel(sprite, w.index) }; }));
+    layers.forEach((l, i) => this.layers.set(l.n, { n: l.n, x: l.x, y: l.y, effect: l.effect, bind: l.bind, now: pics[i], old: null }));
   }
+  // The window frames as they are now, saved, to put back with lay() when a scene is read again.
+  frames() { return this.save().layers.filter(l => FRAMES.includes(l.n)); }
 }

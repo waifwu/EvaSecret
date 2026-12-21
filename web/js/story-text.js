@@ -1,6 +1,7 @@
 // Keep selectable text and the browser's line breaking, but paint the visible
 // letters at the same resolution as the scenery, even on high-DPI screens.
 import { WIDTH, HEIGHT } from './stage.js';
+import { SCALE } from './art.js';
 import { onSide } from './phone.js';
 
 export function scaleStory(stage) {
@@ -42,9 +43,9 @@ function rows(el, line) {
 export class StoryLayer {
   constructor(root) {
     const canvas = document.createElement('canvas');
-    canvas.className = 'story-ink'; canvas.width = WIDTH; canvas.height = HEIGHT; canvas.ariaHidden = 'true';
+    canvas.className = 'story-ink'; canvas.width = WIDTH * SCALE; canvas.height = HEIGHT * SCALE; canvas.ariaHidden = 'true';
     root.classList.add('story-layer'); root.append(canvas);
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d'); this.ctx.scale(SCALE, SCALE);
     this.root = root;
   }
   layout() {
@@ -69,7 +70,7 @@ export class StoryLayer {
       if (centered) ctx.textAlign = 'center';
       else {
         ctx.beginPath(); ctx.rect(0, el.offsetTop, WIDTH, el.offsetHeight); ctx.clip();
-        ctx.shadowColor = '#000'; ctx.shadowBlur = 1.5; ctx.shadowOffsetY = 0.5;
+        ctx.shadowColor = '#000'; ctx.shadowBlur = 1.5 * SCALE; ctx.shadowOffsetY = 0.5 * SCALE; // shadows are measured on the canvas, not in game pixels
         ctx.lineJoin = 'round'; ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(0,0,0,.75)';
       }
       for (const [i, [start, end]] of breaks.entries()) {
