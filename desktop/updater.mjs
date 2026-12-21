@@ -197,7 +197,7 @@ export class Updater {
     this.step = -1;
     this.set('downloading');
     if (this.asked) {
-      this.say('info', `Version ${info.version} is available.`, 'It is being downloaded while you play. Help > Check for Updates shows how far it is.');
+      this.say('info', `Version ${info.version} is available.`, 'It is being downloaded while you play. The Help menu shows how far it is.');
     }
   }
 
