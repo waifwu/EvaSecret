@@ -39,7 +39,7 @@ const fullScreen = async () => {
 
 class Game {
   constructor({ script, table, images, voices, map, places, album, chart, translations }) {
-    Object.assign(this, { translations, voices, waits: new Set(), era: 0, fast: false, auto: false, items: [], skipTo: null, unknown: new Set(), settings: { speed: 2, language: 'en', ...read('settings', {}) } });
+    Object.assign(this, { translations, voices, waits: new Set(), era: 0, fast: false, auto: false, items: [], skipTo: null, unknown: new Set(), settings: { speed: 2, language: 'en', askSkip: true, ...read('settings', {}) } });
     this.script = new Script(script); this.vars = new Vars(table); this.initial = this.vars.dump(0); this.album = { list: album, unlocks: new Set(album.map(a => a[0])), seen: new Set() }; this.readSystem();
     this.story = new Story(this.script, this.vars); this.memory = new Memory(this.story.lines); // the flowchart's chapters and scenes, and what has been read (flow.js, memory.js)
     this.art = new Art({ ...images, PAUSE }, { en: translations.en?.art, es: translations.es?.art }); this.messages = new Messages($('text')); this.stage = new Stage($('picture'), this.art, n => this.messages.on(n)); this.stage.console = new Console(this, map, chart); this.screens = new Screens($('screens'), this, places); this.overlay = new Screens($('pause'), this, places, true); this.speak(this.settings.language);
@@ -124,6 +124,7 @@ class Game {
     const { overlay } = this, tongues = TONGUES.filter(([t]) => t === 'ja' || this.translations[t]), [tongue, plateOf] = tongues[(tongues.findIndex(([t]) => t === this.tongue) + 1) % tongues.length]; return [
       { name: 'RESUME' }, { name: this.auto ? 'STOP AUTO' : 'START AUTO', go: () => this.setAuto(!this.auto) }, { name: 'FAST FORWARD', go: () => this.setFast(true) }, { name: 'SKIP SCENE', off: this.skipTo === null, go: () => this.skipScene() },
       { name: 'TEXT LOG', stay: () => overlay.history() }, { name: 'HIDE TEXT', off: !this.messages.shown, go: () => this.hideText(true) },
+      { name: this.settings.askSkip ? 'HIDE SKIP PROMPT' : 'SHOW SKIP PROMPT', stay: () => this.askSkips(!this.settings.askSkip) },
       { name: 'SAVE', off: !moment, stay: () => overlay.row(true, moment) }, { name: 'LOAD', stay: () => overlay.row(false) }, { name: 'OPTION', stay: () => overlay.settings() },
       ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.settings.languageChosen = true; this.remember(); } }] : []),
       ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { keepFull = !document.fullscreenElement; fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
@@ -133,7 +134,7 @@ class Game {
   }
   // Lets the story go on. `cut` is for when another game or the title follows instead: then the old scene ends here, and its script never gets past the gate.
   unpause(cut = false) {
-    if (!this.gate) return; this.gate = null; if (cut) this.sound.cut(); hold(false); this.sound.hold(false); if (!cut) { for (const v of this.frozen) v.play().catch(() => {}); this.open(); }
+    if (!this.gate) return; if (!cut && !this.settings.askSkip) this.unask?.(); this.gate = null; if (cut) this.sound.cut(); hold(false); this.sound.hold(false); if (!cut) { for (const v of this.frozen) v.play().catch(() => {}); this.open(); }
     $('pause').classList.remove('open'); $('pause').replaceChildren(); for (const id of UNDER) $(id).inert = false; if (!cut && this.from?.isConnected) this.from.focus({ preventScroll: true }); else $('next').focus({ preventScroll: true, focusVisible: false }); // the whole picture is the button, so a ring says nothing
   }
 
@@ -211,22 +212,25 @@ class Game {
 
   // ---- What the script asks for.
   // A line read before, in any game, when nothing hurries the story on, brings a question: skip to what is new? Yes fast-forwards until a
-  // line not read yet, a choice or a screen that waits for the player; no asks no more until something new comes, or the next scene.
+  // line not read yet, a choice or a screen that waits for the player; no asks no more until something new comes, or the next scene. The
+  // third answer is no for good: the pause menu's SHOW SKIP PROMPT brings the question back, and its HIDE SKIP PROMPT does the same as that answer.
   // Skipping passes over the voice that comes just before a line; the first line not read yet gets its voice back.
   text(text) {
     const at = this.vm.at, voice = this.unvoiced; this.unvoiced = null;
     if (!this.memory.has(at)) { this.declined = false; if (this.skipping) { this.setFast(false); if (voice) this.sound.play('voice', 'voice', voiceFile(voice)); } }
-    else if (!this.fast && !this.declined && !this.replaying && this.translate(text, at)) return this.offerSkip().then(go => (go ? this.say(text, at) : undefined));
+    else if (this.settings.askSkip && !this.fast && !this.declined && !this.replaying && this.translate(text, at)) return this.offerSkip().then(go => (go ? this.say(text, at) : undefined));
     return this.say(text, at);
   }
+  askSkips(on) { this.settings.askSkip = on; this.declined = false; this.remember(); }
   // Answers whether the line is still to be shown. The question may end without an answer: on fast-forward, from the pause menu or held,
-  // which goes on from this line, or on skip scene and the rest, which have moved the story elsewhere. The voice waits for the answer, and
-  // halt() lets it go too: another game or the title may follow instead, and then no answer ever comes.
+  // or when the pause menu over it has turned these questions off (unpause), which go on from this line, or on skip scene and the rest,
+  // which have moved the story elsewhere. The voice waits for the answer, and halt() lets it go too: another game or the title may follow
+  // instead, and then no answer ever comes.
   async offerSkip() {
     const { vm, era } = this, pc = vm.pc; let held = true, no; this.sound.hold(true); const release = this.release = () => { if (held) { held = false; this.sound.hold(false); } };
-    try { no = await this.screens.box('skip'); } finally { release(); }
+    this.unask = () => { for (const w of [...this.waits]) if (w.fast) w.done(); }; try { no = await this.screens.box('skip'); } finally { release(); this.unask = null; }
     if (no === undefined) return vm === this.vm && era === this.era && vm.pc === pc;
-    if (no) this.declined = true; else { this.setFast(true); this.skipping = true; } return true;
+    if (no === 2) this.askSkips(false); if (no) this.declined = true; else { this.setFast(true); this.skipping = true; } return true;
   }
   say(text, at) {
     const s = this.translate(text, at), from = { at, raw: text }; this.memory.mark(at); if (!s) { this.messages.put(s, from); return; } // the translation of a line in several pieces is all in the first

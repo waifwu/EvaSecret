@@ -23,7 +23,7 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
-# The pause menu's plates, the main page's buttons and the flowchart's titles, drawn for this player in every language, go with the code: the
+# The pause menu's plates, the main page's buttons, the flowchart's titles and the third answer to the skip question, drawn for this player in every language, go with the code: the
 # plates are numbered by their place in the menu (screens.js), so a new entry renumbers them. Checked each visit, like the code.
 /assets/2x/images/PAUSE_*
   ! Cache-Control
@@ -38,6 +38,10 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /assets/2x/images/:lang/FRONT_*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/2x/images/:lang/ASK_*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 

@@ -36,7 +36,7 @@ Choose **Extra**, then **Flowchart**, to see the whole story. Each chapter is a 
 
 A chapter’s page also runs from top to bottom, one row for each stage of the map. The main story runs down the left column, and the other scenes on offer at that stage sit beside it: side stories first, then scenes that don’t advance the story. Scenes you have played show the colors of the story map. Select one to read it again. A small diamond marks a scene with a choice; select the scene to see the answers, with the ones you picked highlighted. The chapter it comes from stands at the top and the chapters it leads to at the bottom; select one to go there. **Cancel** or Esc goes back to the whole story. To leave a scene you are reading again, choose **Back to Flowchart** from the pause menu.
 
-When dialogue you have already read comes up, the game asks whether to skip ahead. **Yes** fast-forwards to the next unread line, choice or menu. **No** keeps reading and won’t ask again until new dialogue or the next scene.
+When dialogue you have already read comes up, the game asks whether to skip ahead. **Yes** fast-forwards to the next unread line, choice or menu. **No** keeps reading and won’t ask again until new dialogue or the next scene. **Don’t Show Again** keeps reading and turns the question off for good. You can also turn it off with **Hide Skip Prompt** in the pause menu, and back on with **Show Skip Prompt**.
 
 The player keeps track of what you read and play from this version on. Scenes you finished earlier count as played if your system data recorded them, but they replay from a new game’s state, so details that depend on earlier choices may differ.
 

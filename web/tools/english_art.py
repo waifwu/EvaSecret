@@ -131,7 +131,7 @@ def system():
         W,F,plate=menu_plates(lit)
         for i,text in enumerate(T['system menu']): menu_words(F[i],plate,text,lit); done(W[i],'CS_MENU',4*lit+i)
 # The pause menu is not in the game. Its plates are those of the system menu, its title is made like "NEW GAME" and "EXTRA MODE". js/screens.js lists the same names in the same order.
-PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE','BACK TO FLOWCHART']
+PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE','BACK TO FLOWCHART','HIDE SKIP PROMPT','SHOW SKIP PROMPT']
 @family
 def pause():
     """PAUSE_00 is the title; then each name has a plain plate and a lit one. The English ones also serve the Japanese game, so they lie beside its own pictures."""
@@ -172,6 +172,14 @@ def flow():
     text,legend,title=FLOW[LANG]; menu=T['mode'][:4] if 'mode' in T else ()
     for lit in (0,1): save(mode_button(4+lit,text,lit,legend=legend,menu=menu),OUT+f'FLOW_{lit:02d}.png')
     save(title_plate(title),OUT+'FLOW_02.png')
+# The question before skipping read text has a third answer, under the game's own YES and NO: one button of the same make, as wide as those two together, plain and lit.
+ASK={'en':"DON'T SHOW AGAIN",'es':'NO VOLVER A MOSTRAR','ja':'今後は表示しない'}
+@family
+def ask():
+    for lit in (0,1):
+        a=art('W_DIALG',3+lit); w=192; a=np.concatenate([a[:,:10],np.repeat(a[:,10:11],w-20,1),a[:,-10:]],1)   # column 10 is clear of the letters
+        item=words(ASK[LANG],'gothic',13.5,166,.95,w/2,21.5) if LANG=='ja' else words(ASK[LANG],'narrow',14.5,166,1.05,w/2,22,least=.78)
+        letter(a,[item],(111,173,131) if lit else (85,85,85),[(1,.4,BLACK,1)],bold=0); save(a,OUT+f'ASK_{lit:02d}.png')
 @family
 def signs():
     """Place signs. The panel behind the letters is a honeycomb that repeats every 56 columns, so it can be put back exactly; only its fade to the left differs from sign to sign."""
@@ -327,7 +335,7 @@ def tutorial():
             letter(a,[words(t,'gothic',14,x1-x0-24,.98,x0+11,mid+7+(i-(len(L)-1)/2)*pitch,'l') for i,t in enumerate(L)],(131,255,142))
         done(a,n)
 
-MENUS={'es':('mode','options','result','system','pause','plates','front','flow'),'ja':('front','flow')}   # the families Spanish has words for so far, and the ones Japanese needs
+MENUS={'es':('mode','options','result','system','pause','plates','front','flow','ask'),'ja':('front','flow','ask')}   # the families Spanish has words for so far, and the ones Japanese needs
 if __name__=='__main__':
     for n,f in families.items():
         if n in ONLY if ONLY else LANG=='en' or n in MENUS[LANG]: f(); print(n)

@@ -28,6 +28,8 @@ At startup [flow.js](../web/js/flow.js) reads the whole script once, in about 15
 
 The flowchart itself is `flowchart()` in [screens.js](../web/js/screens.js). Every hexagon sits in a cell of the `CHT_BG` honeycomb: cell (c, r), with c + r even, is centred at x = 2.5 + 35c, y = 17.5 + 20r, and `CS_HEX` drawn at 0.82 fits inside it. The whole-story view places each chapter by hand in `WHOLE`, with `HUB` naming the empty cell where a chapter’s endings branch, since the story’s shape never changes. A chapter page is laid out from its stages: main scenes down column 2, up to three other scenes along the row in columns 4, 6 and 8, and any more half a row lower in columns 5, 7 and 9. A chapter counts as cleared when the game’s own flag is set or its last main scene has been played. The panel’s words, like those of the question boxes and the save screens, are paragraphs kept for screen readers; `ink()` paints them on a canvas at the game’s 640 × 448, as [story-text.js](../web/js/story-text.js) does for the dialogue, so they scale up with the pictures.
 
+The question before read text is `offerSkip()` in [game.js](../web/js/game.js), drawn by `box('skip')` in [screens.js](../web/js/screens.js). Its third answer and the pause menu’s **Hide Skip Prompt** both set `askSkip` to false in `soe.settings`.
+
 The VM tells `game.js` when the game loop calls a scene (opcode `0x16`). To replay one, `game.js` stops the title script, loads that starting state and runs the scene’s label until it returns. The script draws the windows’ frames (layers 80 and 81) only once, in `Platform_Start`, so a cleared stage keeps them, and a replay puts back the frames the scene started with; a scene played before this player kept starting states gets them from the script’s own `MSG_WINDOW2_ON` and `MSG_WINDOW_ON`. It then restores the variables and restarts the title script, which `chartAt` sends straight through Extra to the flowchart. Saving is off during a replay, and any request for the map, the title or a save screen ends it.
 
 ### Startup
@@ -109,7 +111,7 @@ The builders check coverage, spelling conventions and dialogue length. Run `pyth
 
 The lettering tools use macOS fonts, Pillow, NumPy and SciPy. Movie processing also requires FFmpeg. Source text lives in `data_bin/translation/art*.json`.
 
-- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu. The `flow` argument draws the flowchart’s Extra button and title, `FLOW_00` to `FLOW_02`, in each language’s folder. The game has no such pictures, so `images.json` doesn’t list them and [screens.js](../web/js/screens.js) loads them by name.
+- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu. The `flow` argument draws the flowchart’s Extra button and title, `FLOW_00` to `FLOW_02`, in each language’s folder. The game has no such pictures, so `images.json` doesn’t list them and [screens.js](../web/js/screens.js) loads them by name. The `ask` argument does the same for `ASK_00` and `ASK_01`, the third answer to the question before read text.
 - `english_scenes.py` redraws lettering within scenes. `english_credits.py` handles the ending credits.
 - For the opening movie, run `english_logo.py` to generate frames in `web/assets/movie/en/logo_op/`, then run `english_movies.py` with `EVA_OP` to composite them.
 
@@ -117,6 +119,7 @@ The lettering tools use macOS fonts, Pillow, NumPy and SciPy. Movie processing a
 python3 web/tools/english_art.py data_bin web pause
 python3 web/tools/english_art.py data_bin web front
 python3 web/tools/english_art.py data_bin web flow
+python3 web/tools/english_art.py data_bin web ask
 python3 web/tools/english_art.py data_bin web --es
 python3 web/tools/english_art.py data_bin web --ja
 ```

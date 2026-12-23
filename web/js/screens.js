@@ -40,9 +40,10 @@ const WHOLE = {
   17: [8, 6], 18: [9, 7], 19: [8, 8], 20: [9, 9], 21: [8, 10], 22: [9, 11], 23: [8, 12], 24: [9, 13], 25: [8, 14], 26: [7, 17], 27: [9, 17],
   28: [3, 3], 29: [2, 4], 30: [3, 5], 31: [2, 6], 32: [3, 7], 33: [2, 8], 34: [3, 9], 35: [2, 10], 36: [3, 11],
 }, HUB = { 12: [4, 16], 25: [8, 16] };
-// Pictures the game has no counterpart of, drawn for this player in each language by tools/english_art.py (flow): the Extra menu's
-// Flowchart button, plain and lit, and the flowchart's title. Each is [file, x, y] with the offsets of a sprite's frame.
-const OWN = { FLOW: [['FLOW_00.png', -104, -28], ['FLOW_01.png', -104, -28], ['FLOW_02.png', 0, 0]] };
+// Pictures the game has no counterpart of, drawn for this player in each language by tools/english_art.py (flow, ask): the Extra menu's
+// Flowchart button, plain and lit, and the flowchart's title; and the third answer to the question before skipping, plain and lit.
+// Each is [file, x, y] with the offsets of a sprite's frame.
+const OWN = { FLOW: [['FLOW_00.png', -104, -28], ['FLOW_01.png', -104, -28], ['FLOW_02.png', 0, 0]], ASK: [['ASK_00.png', -96, -14], ['ASK_01.png', -96, -14]] };
 const ownArt = new Map();
 // Options, as the program lists them: name, its steps (loudness in percent, or 60ths of a second per letter), and the art of each step.
 const LOUD = ['silent', 'quiet', 'normal', 'loud'];
@@ -51,7 +52,7 @@ const ROWS = [
   { kind: 'speed', label: 'Text speed', steps: [4, 2, 0], y: 269, art: [4, 2, 5], names: ['slow', 'normal', 'fast'] },
 ];
 // The plates of the pause menu, in the order tools/english_art.py draws them: number 0 is the title, then every plate has a plain picture and a lit one.
-const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING', 'OPENING MOVIE', 'BACK TO FLOWCHART'];
+const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING', 'OPENING MOVIE', 'BACK TO FLOWCHART', 'HIDE SKIP PROMPT', 'SHOW SKIP PROMPT'];
 export const PAUSE = { f: [[132, 56], ...PLATES.flatMap(() => [[144, 32], [144, 32]])].map(([w, h], i) => [`PAUSE_${String(i).padStart(2, '0')}.png`, w, h, 0, 0]) };
 export const plate = (name, lit) => 1 + 2 * PLATES.indexOf(name) + lit;
 
@@ -175,11 +176,11 @@ export class Screens {
   async toFlowchart() { const card = await this.flowchart(); if (!card) return this.mode(true, 2); this.game.replay(card); return new Promise(() => {}); }
 
   // The pause menu. The game has none: this is its SYSTEM MENU with more plates, each 16 to the right of the last one and 27 below it, as there.
-  // They stand in two ladders: the first six, for the story, and the rest. For fingers and small windows the plates are larger, and the second ladder starts beside the title.
+  // They stand in two ladders: the first seven, for the story, and the rest. For fingers and small windows the plates are larger, and the second ladder starts beside the title.
   // `items` are { name, off, ask }; answers { at, item }.
   async pause(items, at) {
     const [art] = await this.load('PAUSE'), node = el('div', { role: 'dialog', ariaModal: 'true', ariaLabel: 'Pause menu' }), big = matchMedia('(pointer: coarse)').matches || this.root.clientWidth < 560; this.lit = null;
-    const side = i => (i < 6 ? 0 : 1), step = i => i - 6 * side(i), spot = i => (big ? [44 + 12 * step(i) + 262 * side(i), 88 + 58 * (step(i) - side(i))] : [92 + 16 * step(i) + 216 * side(i), 112 + 27 * step(i)]);
+    const side = i => (i < 7 ? 0 : 1), step = i => i - 7 * side(i), spot = i => (big ? [44 + 12 * step(i) + 262 * side(i), 78 + 52 * (step(i) - side(i))] : [92 + 16 * step(i) + 216 * side(i), 112 + 27 * step(i)]);
     return this.ask(node, done => {
       const buttons = items.map((item, i) => {
         const { name, off, ask } = item, pick = async () => { if (!ask || !(await this.box(ask, node))) done({ at: i, item }); }, [x, y] = spot(i);
@@ -225,21 +226,25 @@ export class Screens {
     });
   }
 
-  // A question box. Answers 0 for yes and 1 for no. Each question has as many lines in every language, so a change of language changes only its words.
+  // A question box. Answers 0 for yes and 1 for no, and the one before skipping also 2 for not asking again, on a row of its own
+  // under those two; should its pictures not load, the question does without it.
+  // Each question has as many lines in every language, so a change of language changes only its words.
   async box(kind, host) {
-    const [art] = await this.load(...OPENS[202]), q = ASK[kind], lines = q.en.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + 2, node = el('div', { className: 'over relabel', role: 'group', ariaLabel: q.en });
-    const top = own ? (lines === 1 ? 144 : 134) : (448 - rows * 26 - 92) * 0.45, end = top + 46 + 26 * rows, y = end - (own ? 16 : 13), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
+    const [art] = await this.load(...OPENS[202]), more = kind === 'skip' && await this.own('ASK').catch(() => null), q = ASK[kind], lines = q.en.split('\n').length, own = q.x !== undefined, rows = own ? lines === 1 ? 2 : 4 : lines + (more ? 3 : 2), node = el('div', { className: 'over relabel', role: 'group', ariaLabel: q.en });
+    const top = own ? (lines === 1 ? 144 : 134) : Math.round((448 - rows * 26 - 92) * 0.45), end = top + 46 + 26 * rows, low = end - (own ? 16 : 13), y = low - (more ? 32 : 0), reels = [3, 4, 5, 6].map(i => new Reel(art, i)), side = [];
     const text = own ? this.words('', q.x, lines === 1 ? 209 : 204, 20, 24, '#ffeecf') : this.words('', 108, top + 68, 19.2, 24.96, '#ffeecf', 'tight');
     node.relabel = () => { const { tongue } = this.game; text.textContent = q[tongue]; if (own) text.classList.toggle('middle', tongue !== 'ja'); };
     node.append(this.board((x, t) => {
       const [head, middle, foot] = art.frames; x.drawImage(head.img, 77, top, head.w, head.h); for (let i = 0; i < rows; i++) x.drawImage(middle.img, 77, top + 46 + 26 * i, middle.w, middle.h); x.drawImage(foot.img, 77, end, foot.w, foot.h);
-      for (const [i, px] of [[side.at_ ? 0 : 1, 260], [side.at_ ? 3 : 2, 380]]) { reels[i].advance(t); reels[i].draw(x, px, y); }
+      for (const [i, px] of [[side.at_ === 0 ? 1 : 0, 260], [side.at_ === 1 ? 3 : 2, 380]]) { reels[i].advance(t); reels[i].draw(x, px, y); }
+      if (more) { const f = more.frames[side.at_ === 2 ? 1 : 0]; x.drawImage(f.img, 320 + f.x, low + f.y, f.w, f.h); }
     }), text); this.ink(node);
     const build = done => {
       const pick = i => { this.click(i ? 3 : 2); done(i); }, aim = i => { if (side.at_ !== undefined && side.at_ !== i) this.click(1); side.at_ = i; };
-      side.push(this.zone(224, y - 14, 72, 29, 'Yes', () => pick(0), () => aim(0)), this.zone(344, y - 14, 72, 29, 'No', () => pick(1), () => aim(1))); node.append(...side); node.relabel(); // only now: the box may have waited under the pause menu, where the language can change
+      side.push(this.zone(224, y - 14, 72, 29, 'Yes', () => pick(0), () => aim(0)), this.zone(344, y - 14, 72, 29, 'No', () => pick(1), () => aim(1))); if (more) side.push(this.zone(224, low - 14, 192, 29, "Don't show again", () => pick(2), () => aim(2))); node.append(...side); node.relabel(); // only now: the box may have waited under the pause menu, where the language can change
     };
-    const handlers = { move: dir => side[dir === 'left' ? 0 : dir === 'right' ? 1 : side.at_].focus(), back: kind === 'system' || kind === 'warn' ? undefined : () => side[1].click(), fast: kind === 'skip' };
+    let across = q.start ?? 1; // yes or no, whichever was selected last: up from the row under them goes back to it
+    const handlers = { move: dir => { if (side.at_ < 2) across = side.at_; side[dir === 'left' ? 0 : dir === 'right' ? 1 : !more ? side.at_ : dir === 'down' || dir === 'after' ? 2 : across].focus(); }, back: kind === 'system' || kind === 'warn' ? undefined : () => side[1].click(), fast: kind === 'skip' };
     if (!host) return this.ask(node, done => { build(done); queueMicrotask(() => side[q.start ?? 1].focus()); }, handlers);
     const before = document.activeElement; return new Promise(done => {
       build(v => { node.remove(); this.handlers.pop(); for (const k of host.children) k.inert = false; before?.focus(); done(v); }); for (const k of host.children) k.inert = true; host.append(node); this.handlers.push(handlers); side[1].focus(); this.settle(node);
