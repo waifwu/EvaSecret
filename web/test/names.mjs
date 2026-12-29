@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { picture, Art } from '../js/art.js';
 import { musicFile, effectFile, voiceFile } from '../js/sound.js';
+import { MOVIES } from '../js/cut-words.js';
 
 const web = path.dirname(path.dirname(fileURLToPath(import.meta.url))), read = f => fs.readFileSync(path.join(web, f), 'utf8');
 const files = new Set();
@@ -41,6 +42,7 @@ for (let i = 0; i < 1 + 2 * plates; i++) shown(`PAUSE_${String(i).padStart(2, '0
 for (const [, f] of /^const OWN = (\{.*\});/m.exec(read('js/screens.js'))[1].matchAll(/'(\w+\.png)'/g)) for (const t of ['en', 'es', 'ja']) shown(f, `${t}/`, "the player's own sprites (OWN in screens.js)");
 // Movies: the script's, by the name game.js asks for (Art.key, then .mp4), and each translation's own versions.
 for (const s of named) if (/\.sfd$/i.test(s)) want(`assets/movie/${Art.key(s)}.mp4`, 'movies the script plays');
+for (const [name] of MOVIES) want(`assets/movie/${name}.mp4`, 'movies of Cut Content (cut-words.js)');
 for (const t of ['en', 'es']) {
   const tr = json(`${t}.json`);
   for (const f of tr.art ?? []) shown(f, `${t}/`, `redrawn pictures (${t}.json)`);

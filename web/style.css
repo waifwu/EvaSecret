@@ -65,6 +65,7 @@ button:disabled { cursor: default; }
 .art .selected, .art.lit .normal { display: none; }
 .screen .art.lit .selected { display: block; }
 /* Bars in the art that have no lit picture of their own. */
+.screen .pick.lit { background: #c18979; } /* a row of Cut Content (js/cut.js), lit as a story choice is */
 .zone.bare::before { content: ""; position: absolute; inset: 0; clip-path: var(--shape); }
 .zone.bare:not(:disabled):is(:hover, :focus-visible)::before { backdrop-filter: brightness(1.6); }
 .screen .art:disabled { cursor: not-allowed; filter: brightness(0.4); }

@@ -129,7 +129,7 @@ class Game {
       ...(tongues.length > 1 ? [{ name: plateOf, stay: () => { this.speak(tongue); this.settings.languageChosen = true; this.remember(); } }] : []),
       ...(document.fullscreenEnabled ? [{ name: document.fullscreenElement ? 'WINDOW' : 'FULL SCREEN', stay: () => { keepFull = !document.fullscreenElement; fullScreen(); } }] : []), // not waited for: some browsers never answer, and the plate changes with the page
       { name: 'OPENING MOVIE', stay: () => overlay.film(this.video('EVA_OP'), 'Opening movie') },
-      this.replaying ? { name: 'BACK TO FLOWCHART', stay: () => this.endReplay() } : { name: 'BACK TO TITLE', ask: 'title', stay: () => this.toTitle() },
+      this.replaying ? { name: this.replaying.cut ? 'BACK TO CUT CONTENT' : 'BACK TO FLOWCHART', stay: () => this.endReplay() } : { name: 'BACK TO TITLE', ask: 'title', stay: () => this.toTitle() },
     ];
   }
   // Lets the story go on. `cut` is for when another game or the title follows instead: then the old scene ends here, and its script never gets past the gate.
@@ -177,7 +177,15 @@ class Game {
       this.style = start?.style ?? undefined; this.start(this.fresh(label));
     });
   }
-  endReplay() { if (!this.replaying) return; this.chartAt = this.replaying.card; this.toTitle(); } // before the title's script runs, which may reach the title at once
+  // A scene of Cut Content (cut.js) plays the same way: it has no card, and always starts as in a new game. Afterwards Cut Content opens again.
+  async replayCut({ label, from, chapter, route }) {
+    const kept = [this.vars.dump(0), this.vars.dump(1)];
+    await this.replace('The scene', async () => {
+      this.clean(); this.replaying = { cut: true, kept }; await this.windowsOn(); this.vars.load(0, this.initial); this.vars.set('$chapter', chapter); this.vars.set('$rootNo', route ?? this.story.chapterOf(chapter).route);
+      this.style = undefined; const vm = this.fresh(label); if (from) vm.pc = from; this.start(vm);
+    });
+  }
+  endReplay() { if (!this.replaying) return; if (this.replaying.cut) this.cutBack = true; else this.chartAt = this.replaying.card; this.toTitle(); } // before the title's script runs, which may reach the title at once
   // The windows as the program sets them when it starts, by its own routine: their frames, places, letters and colours.
   async windowsOn() { const vm = this.vm = this.fresh('Platform_Start'); await this.current(vm.run()); }
   forgetReplay() { if (!this.replaying) return; const [game, system] = this.replaying.kept; this.vars.load(0, game); this.vars.load(1, system); this.replaying = null; }
@@ -203,7 +211,7 @@ class Game {
   async load(slot) {
     const s = read(`save${slot}`, null); if (!s) return;
     await this.replace('The save', async () => {
-      this.forgetReplay(); this.chartAt = undefined; this.vars.load(0, s.vars); this.messages.restore(s.messages); this.retell(); await this.current(this.stage.restore(s.stage)); await this.stage.console.restore(s.console); this.sound.restore(s.sound);
+      this.forgetReplay(); this.chartAt = undefined; this.cutBack = false; this.vars.load(0, s.vars); this.messages.restore(s.messages); this.retell(); await this.current(this.stage.restore(s.stage)); await this.stage.console.restore(s.console); this.sound.restore(s.sound);
       this.items = s.items; this.style = s.style; this.setSkip(s.skipTo); const vm = this.fresh(); vm.pc = s.at; vm.calls = s.calls; vm.stack = [...s.args]; vm.marks = [0]; this.start(vm);
     });
   }

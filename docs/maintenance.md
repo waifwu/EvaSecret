@@ -15,6 +15,7 @@ The browser runs the original compiled script, `web/data/SOE.G2`. The menus, map
 | Dialogue, choices and history | [messages.js](../web/js/messages.js), [story-text.js](../web/js/story-text.js) |
 | Map, gauges, chapter results and menus | [console.js](../web/js/console.js), [screens.js](../web/js/screens.js) |
 | Flowchart, read text and scene replays | [flow.js](../web/js/flow.js), [memory.js](../web/js/memory.js) |
+| Cut Content | [cut.js](../web/js/cut.js), [cut-words.js](../web/js/cut-words.js) |
 | Audio playback and ADX decoding | [sound.js](../web/js/sound.js), [adx.js](../web/js/adx.js) |
 | Main menu, phone layout and touch gestures | [index.html](../web/index.html), [front.css](../web/front.css), [front.js](../web/js/front.js), [phone.js](../web/js/phone.js) |
 
@@ -31,6 +32,12 @@ The flowchart itself is `flowchart()` in [screens.js](../web/js/screens.js). Eve
 The question before read text is `offerSkip()` in [game.js](../web/js/game.js), drawn by `box('skip')` in [screens.js](../web/js/screens.js). Its third answer and the pause menu’s **Hide Skip Prompt** both set `askSkip` to false in `soe.settings`.
 
 The VM tells `game.js` when the game loop calls a scene (opcode `0x16`). To replay one, `game.js` stops the title script, loads that starting state and runs the scene’s label until it returns. The script draws the windows’ frames (layers 80 and 81) only once, in `Platform_Start`, so a cleared stage keeps them, and a replay puts back the frames the scene started with; a scene played before this player kept starting states gets them from the script’s own `MSG_WINDOW2_ON` and `MSG_WINDOW_ON`. It then restores the variables and restarts the title script, which `chartAt` sends straight through Extra to the flowchart. Saving is off during a replay, and any request for the map, the title or a save screen ends it.
+
+### Cut Content
+
+[cut.js](../web/js/cut.js) draws the lists, in the windows the story’s choices use. [cut-words.js](../web/js/cut-words.js) holds the scenes, the movies, the kinds of pictures and sounds, and every word in the three languages. The names of the unused pictures and sounds come from `web/data/cut.json`, which `cut_content.mjs` makes by looking for each file’s name in the script, the game’s tables, the player and the program from the disc. It stops if the script can reach a scene listed as cut.
+
+A picture group opens in `album()` in [screens.js](../web/js/screens.js), which lays out a picture made of several pieces on as many sheets as it needs. A scene plays through `replayCut()` in [game.js](../web/js/game.js), like a flowchart replay but always from a new game’s state. An entry with `from` starts partway through a scene, at the first command the game can’t reach. When the scene ends, `cutBack` sends the title script straight back to the list.
 
 ### Startup
 
@@ -61,7 +68,8 @@ Keep the disc, extracted files, translation sources and generated assets outside
 | --- | --- |
 | `build_data.py` | Build the game tables from extracted data |
 | `program_tables.py` | Read map and chart data from `disc/SLPM_665.69` |
-| `convert_movies.sh` | Convert movies to MP4 |
+| `cut_content.mjs` | List the pictures and sounds nothing uses, for Cut Content |
+| `convert_movies.sh` | Convert to MP4 the movies the script plays and those of Cut Content |
 | `make_font.py` | Recover the original character set in `web/assets/letters.ttf` |
 | `upscale.py` | Upscale every PNG master to twice its size with waifu2x |
 | `pack_images.py` | Convert the upscaled PNG masters to WebP and verify the results |
@@ -77,13 +85,13 @@ uv run --with pillow --with numpy --with scipy python3 web/tools/upscale.py data
 python3 web/tools/pack_images.py data_bin web
 ```
 
-`pack_images.py` keeps the pictures at WebP quality 90 with exact transparency: 82 MB for all 2,892. Each must match its master to within 36 dB. About one in twelve does not, mostly small interface pieces in strong colours, and those are packed lossless. `node web/test/names.mjs` checks that every picture is there. The comparison of upscalers that led to waifu2x is in `data_bin/upscale-compare/`.
+`pack_images.py` keeps the pictures at WebP quality 90 with exact transparency: 82 MB for all 2,919. Each must match its master to within 36 dB. About one in twelve does not, mostly small interface pieces in strong colours, and those are packed lossless. `node web/test/names.mjs` checks that every picture is there. The comparison of upscalers that led to waifu2x is in `data_bin/upscale-compare/`.
 
 The player paints at twice the game's resolution: 1280 × 896 pixels for the 640 × 448 screen. Positions and sizes stay in game pixels, so each frame is drawn at the `w` and `h` that `images.json` gives it, never at its picture's own size. The canvases, the story text and the menus' words all paint at `SCALE` from [art.js](../web/js/art.js).
 
 ### Fonts
 
-The player lays out selectable text at 640 × 448 and paints it at twice that, using [Inter Medium](../web/fonts/Inter-OFL.txt) and [Noto Sans JP Medium](../web/fonts/NotoSansJP-OFL.txt). After changing Japanese menu text, rebuild the font subset with fontTools and the Noto Sans JP variable font.
+The player lays out selectable text at 640 × 448 and paints it at twice that, using [Inter Medium](../web/fonts/Inter-OFL.txt) and [Noto Sans JP Medium](../web/fonts/NotoSansJP-OFL.txt). After changing Japanese menu text, including that of `cut-words.js`, rebuild the font subset with fontTools and the Noto Sans JP variable font.
 
 ```sh
 python3 web/tools/japanese_font.py data_bin/fonts/NotoSansJP-VariableFont_wght.ttf
@@ -111,7 +119,7 @@ The builders check coverage, spelling conventions and dialogue length. Run `pyth
 
 The lettering tools use macOS fonts, Pillow, NumPy and SciPy. Movie processing also requires FFmpeg. Source text lives in `data_bin/translation/art*.json`.
 
-- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu. The `flow` argument draws the flowchart’s Extra button and title, `FLOW_00` to `FLOW_02`, in each language’s folder. The game has no such pictures, so `images.json` doesn’t list them and [screens.js](../web/js/screens.js) loads them by name. The `ask` argument does the same for `ASK_00` and `ASK_01`, the third answer to the question before read text.
+- `english_art.py` draws menus, signs, cards and tutorial images. Use the `pause` or `front` argument to rebuild just the pause menu or main menu. The `flow` argument draws the flowchart’s Extra button and title, `FLOW_00` to `FLOW_02`, in each language’s folder. The game has no such pictures, so `images.json` doesn’t list them and [screens.js](../web/js/screens.js) loads them by name. The `cut` argument does the same for Cut Content’s button and title, `CUT_00` to `CUT_02`, and the `ask` argument for `ASK_00` and `ASK_01`, the third answer to the question before read text.
 - `english_scenes.py` redraws lettering within scenes. `english_credits.py` handles the ending credits.
 - For the opening movie, run `english_logo.py` to generate frames in `web/assets/movie/en/logo_op/`, then run `english_movies.py` with `EVA_OP` to composite them.
 
@@ -119,6 +127,7 @@ The lettering tools use macOS fonts, Pillow, NumPy and SciPy. Movie processing a
 python3 web/tools/english_art.py data_bin web pause
 python3 web/tools/english_art.py data_bin web front
 python3 web/tools/english_art.py data_bin web flow
+python3 web/tools/english_art.py data_bin web cut
 python3 web/tools/english_art.py data_bin web ask
 python3 web/tools/english_art.py data_bin web --es
 python3 web/tools/english_art.py data_bin web --ja

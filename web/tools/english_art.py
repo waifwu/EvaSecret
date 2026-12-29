@@ -131,7 +131,7 @@ def system():
         W,F,plate=menu_plates(lit)
         for i,text in enumerate(T['system menu']): menu_words(F[i],plate,text,lit); done(W[i],'CS_MENU',4*lit+i)
 # The pause menu is not in the game. Its plates are those of the system menu, its title is made like "NEW GAME" and "EXTRA MODE". js/screens.js lists the same names in the same order.
-PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE','BACK TO FLOWCHART','HIDE SKIP PROMPT','SHOW SKIP PROMPT']
+PAUSE=['RESUME','START AUTO','STOP AUTO','FAST FORWARD','SKIP SCENE','TEXT LOG','HIDE TEXT','SAVE','LOAD','OPTION','JAPANESE TEXT','ENGLISH TEXT','FULL SCREEN','WINDOW','BACK TO TITLE','PAUSE','AUTO','SPANISH TEXT','START','LOADING','OPENING MOVIE','BACK TO FLOWCHART','HIDE SKIP PROMPT','SHOW SKIP PROMPT','BACK TO CUT CONTENT']
 @family
 def pause():
     """PAUSE_00 is the title; then each name has a plain plate and a lit one. The English ones also serve the Japanese game, so they lie beside its own pictures."""
@@ -167,11 +167,16 @@ def front():
 # The flowchart is not in the game either: its button in the Extra menu is made like the two there, with a small word under the rule, and its
 # title like "EVENT GRAPHIC", which the Japanese game shows in English too. Every language has its own, in its own folder (js/screens.js, OWN).
 FLOW={'en':('Flowchart','SCENE SELECT','FLOWCHART'),'es':('Escenas','DIAGRAMA DE FLUJO','DIAGRAMA DE FLUJO'),'ja':('フローチャート','FLOWCHART','FLOWCHART')}
+def extra(name,words):
+    text,legend,title=words; menu=T['mode'][:4] if 'mode' in T else ()
+    for lit in (0,1): save(mode_button(4+lit,text,lit,legend=legend,menu=menu),OUT+f'{name}_{lit:02d}.png')
+    save(title_plate(title),OUT+f'{name}_02.png')
 @family
-def flow():
-    text,legend,title=FLOW[LANG]; menu=T['mode'][:4] if 'mode' in T else ()
-    for lit in (0,1): save(mode_button(4+lit,text,lit,legend=legend,menu=menu),OUT+f'FLOW_{lit:02d}.png')
-    save(title_plate(title),OUT+'FLOW_02.png')
+def flow(): extra('FLOW',FLOW[LANG])
+# Nor is what the disc holds but the game never shows, which has a button and a title of the same make (js/cut.js).
+CUT={'en':('Cut content','UNUSED SCENES AND ART','CUT CONTENT'),'es':('Descartes','CONTENIDO ELIMINADO','CONTENIDO ELIMINADO'),'ja':('未使用データ','CUT CONTENT','CUT CONTENT')}
+@family
+def cut(): extra('CUT',CUT[LANG])
 # The question before skipping read text has a third answer, under the game's own YES and NO: one button of the same make, as wide as those two together, plain and lit.
 ASK={'en':"DON'T SHOW AGAIN",'es':'NO VOLVER A MOSTRAR','ja':'今後は表示しない'}
 @family
@@ -335,7 +340,7 @@ def tutorial():
             letter(a,[words(t,'gothic',14,x1-x0-24,.98,x0+11,mid+7+(i-(len(L)-1)/2)*pitch,'l') for i,t in enumerate(L)],(131,255,142))
         done(a,n)
 
-MENUS={'es':('mode','options','result','system','pause','plates','front','flow','ask'),'ja':('front','flow','ask')}   # the families Spanish has words for so far, and the ones Japanese needs
+MENUS={'es':('mode','options','result','system','pause','plates','front','flow','cut','ask'),'ja':('front','flow','cut','ask')}   # the families Spanish has words for so far, and the ones Japanese needs
 if __name__=='__main__':
     for n,f in families.items():
         if n in ONLY if ONLY else LANG=='en' or n in MENUS[LANG]: f(); print(n)

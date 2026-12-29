@@ -19,6 +19,7 @@ export class Art {
     if (!job) {
       const info = this.list[name]; if (!info) return Promise.reject(new Error(`No picture named ${file}`));
       job = Promise.all(info.f.map(async ([src, w, h, x, y]) => {
+        if (!src) return new Map([['', { img: new Image(), w, h, x, y }]]); // a blank frame, with nothing to draw
         const get = async from => [from, { img: await decoded(src, from), w, h, x, y }];
         return new Map(await Promise.all([...new Set(['', ...[...this.redrawn.keys()].map(t => this.folder(src, t))])].map(get)));
       })).then(versions => {

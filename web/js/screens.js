@@ -5,11 +5,13 @@ import { StoryLayer } from './story-text.js';
 import { TICK } from './stage.js';
 import { after } from './clock.js';
 import { OPENS, FILL, plateOf } from './console.js';
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const place = (e, x, y, w, h) => { for (const [k, v] of Object.entries({ x, y, w, h })) e.style.setProperty(`--${k}`, v); e.classList.add('at'); return e; };
+import { cutContent } from './cut.js';
+export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+export const place = (e, x, y, w, h) => { for (const [k, v] of Object.entries({ x, y, w, h })) e.style.setProperty(`--${k}`, v); e.classList.add('at'); return e; };
 // The outline of a bar in the art, in percent of its button: that much of the art lights up when the bar is selected.
-const shape = (b, points) => { b.style.setProperty('--shape', `polygon(${points})`); return b; };
-const frames = n => n * TICK, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const shape = (b, points) => { b.style.setProperty('--shape', `polygon(${points})`); return b; };
+export const frames = n => n * TICK;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'before', PageDown: 'after' };
 // Every question the game asks here starts on "No", except the two about system data.
 const ASK = {
@@ -40,10 +42,11 @@ const WHOLE = {
   17: [8, 6], 18: [9, 7], 19: [8, 8], 20: [9, 9], 21: [8, 10], 22: [9, 11], 23: [8, 12], 24: [9, 13], 25: [8, 14], 26: [7, 17], 27: [9, 17],
   28: [3, 3], 29: [2, 4], 30: [3, 5], 31: [2, 6], 32: [3, 7], 33: [2, 8], 34: [3, 9], 35: [2, 10], 36: [3, 11],
 }, HUB = { 12: [4, 16], 25: [8, 16] };
-// Pictures the game has no counterpart of, drawn for this player in each language by tools/english_art.py (flow, ask): the Extra menu's
-// Flowchart button, plain and lit, and the flowchart's title; and the third answer to the question before skipping, plain and lit.
+// Pictures the game has no counterpart of, drawn for this player in each language by tools/english_art.py (flow, cut, ask): the Extra menu's
+// Flowchart button, plain and lit, and the flowchart's title; the same for Cut Content; and the third answer to the question before
+// skipping, plain and lit.
 // Each is [file, x, y] with the offsets of a sprite's frame.
-const OWN = { FLOW: [['FLOW_00.png', -104, -28], ['FLOW_01.png', -104, -28], ['FLOW_02.png', 0, 0]], ASK: [['ASK_00.png', -96, -14], ['ASK_01.png', -96, -14]] };
+const OWN = { FLOW: [['FLOW_00.png', -104, -28], ['FLOW_01.png', -104, -28], ['FLOW_02.png', 0, 0]], CUT: [['CUT_00.png', -104, -28], ['CUT_01.png', -104, -28], ['CUT_02.png', 0, 0]], ASK: [['ASK_00.png', -96, -14], ['ASK_01.png', -96, -14]] };
 const ownArt = new Map();
 // Options, as the program lists them: name, its steps (loudness in percent, or 60ths of a second per letter), and the art of each step.
 const LOUD = ['silent', 'quiet', 'normal', 'loud'];
@@ -52,9 +55,21 @@ const ROWS = [
   { kind: 'speed', label: 'Text speed', steps: [4, 2, 0], y: 269, art: [4, 2, 5], names: ['slow', 'normal', 'fast'] },
 ];
 // The plates of the pause menu, in the order tools/english_art.py draws them: number 0 is the title, then every plate has a plain picture and a lit one.
-const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING', 'OPENING MOVIE', 'BACK TO FLOWCHART', 'HIDE SKIP PROMPT', 'SHOW SKIP PROMPT'];
+const PLATES = ['RESUME', 'START AUTO', 'STOP AUTO', 'FAST FORWARD', 'SKIP SCENE', 'TEXT LOG', 'HIDE TEXT', 'SAVE', 'LOAD', 'OPTION', 'JAPANESE TEXT', 'ENGLISH TEXT', 'FULL SCREEN', 'WINDOW', 'BACK TO TITLE', 'PAUSE', 'AUTO', 'SPANISH TEXT', 'START', 'LOADING', 'OPENING MOVIE', 'BACK TO FLOWCHART', 'HIDE SKIP PROMPT', 'SHOW SKIP PROMPT', 'BACK TO CUT CONTENT'];
 export const PAUSE = { f: [[132, 56], ...PLATES.flatMap(() => [[144, 32], [144, 32]])].map(([w, h], i) => [`PAUSE_${String(i).padStart(2, '0')}.png`, w, h, 0, 0]) };
 export const plate = (name, lit) => 1 + 2 * PLATES.indexOf(name) + lit;
+
+// Lays out the pieces of a picture in rows, each at its own size where it fits, on sheets of the screen above a line of words:
+// [piece, x, y, width, height].
+function sheets(pieces, W = 628, H = 408, GAP = 6) {
+  const out = [[]]; let x = 0, y = 0, high = 0;
+  for (const f of pieces) {
+    if (!f.w || !f.h) continue; const k = Math.min(1, W / f.w, H / f.h), w = f.w * k, h = f.h * k; if (x && x + w > W) { x = 0; y += high + GAP; high = 0; } if (y && y + h > H) { out.push([]); x = y = high = 0; }
+    out.at(-1).push([f, x, y, w, h]); x += w + GAP; high = Math.max(high, h);
+  }
+  for (const sheet of out) { const right = Math.max(...sheet.map(([, x, , w]) => x + w)), low = Math.max(...sheet.map(([, , y, , h]) => y + h)); for (const p of sheet) { p[1] += 320 - right / 2; p[2] += 212 - low / 2; } }
+  return out;
+}
 
 // The script's own screens use one of these. The pause menu has a second one, which lies `over` the first and runs while the story's time stands still.
 export class Screens {
@@ -149,7 +164,7 @@ export class Screens {
   }
 
   async title(start = 0) {
-    if (this.game.chartAt !== undefined) return 3; // Extra, on the way back to the flowchart from a scene read again (game.js)
+    if (this.game.chartAt !== undefined || this.game.cutBack) return 3; // Extra, on the way back to the flowchart or Cut Content from a scene (game.js)
     const [bg, menu] = await this.load(...OPENS[142]), node = el('div'), sea = place(el('video', { src: 'assets/movie/RTT2.mp4', muted: true, loop: true, playsInline: true, ariaHidden: 'true' }), 0, 0, 640, 448);
     node.append(sea, this.image(bg, 0, 0, 0)); if (!this.calm) sea.play().catch(() => {}); this.lit = null;
     return this.ask(node, done => {
@@ -161,19 +176,26 @@ export class Screens {
     }, { fade: [frames(100), 0] });
   }
 
-  // The menu after "New game", and the same menu with other items for Extra. Extra has one more, the flowchart, which this player answers
-  // itself: the script only ever hears of the game's own items. `at` is the item selected first.
+  // The menu after "New game", and the same menu with other items for Extra. Extra has two more, the flowchart and Cut Content, which this
+  // player answers itself: the script only ever hears of the game's own items. `at` is the item selected first. Extra's four stand two by
+  // two over Back, and the arrows move among them that way; up from Back returns to the column it was reached from.
   async mode(extra, at = 0) {
-    if (extra && this.game.chartAt !== undefined) return this.toFlowchart();
-    const [bg, art] = await this.load(...OPENS[182]), flow = extra && await this.own('FLOW'), node = el('div'); node.append(this.image(bg, 0, 0, 0), this.image(art, 12, 320, 240), this.image(art, extra ? 10 : 11, 112, 20)); this.lit = null; let back;
+    if (extra && this.game.chartAt !== undefined) return this.toFlowchart(); if (extra && this.game.cutBack) return this.toCut();
+    const [bg, art] = await this.load(...OPENS[182]), [flow, cut] = extra ? await Promise.all([this.own('FLOW'), this.own('CUT')]) : [], node = el('div'); node.append(this.image(bg, 0, 0, 0), this.image(art, 12, 320, 240), this.image(art, extra ? 10 : 11, 112, 20)); this.lit = null; let back, column = at % 2;
+    const move = dir => {
+      const b = node.querySelectorAll('button'), i = [...b].indexOf(document.activeElement); if (i < 0) { b[0].focus(); return; } if (i < 4) column = i % 2;
+      const to = { up: i === 4 ? 2 + column : i > 1 ? i - 2 : i, down: i < 2 ? i + 2 : 4, left: i < 4 ? i - column : i, right: i < 4 ? i - column + 1 : i }[dir]; if (to !== undefined) b[to].focus();
+    };
     const answer = await this.ask(node, done => {
-      const items = extra ? [[art, 4, 'Scenario chart', 0, 132], [art, 6, 'Picture album', 1, 200], [flow, 0, 'Flowchart', 3, 268]] : [[art, 0, 'Tutorial', 0, 152], [art, 2, 'Main game', 1, 224]]; back = () => { this.click(3); done(2); };
-      node.append(...items.map(([sprite, f, label, value, y]) => this.button(sprite, f, f + 1, 320, y, label, () => done(value))), this.button(art, 8, 9, 320, extra ? 344 : 336, 'Back', () => done(2))); node.querySelectorAll('button')[at].focus();
-    }, { back: () => back(), fade: [frames(10), frames(10)] });
-    return answer === 3 ? this.toFlowchart() : answer;
+      const items = extra ? [[art, 4, 'Scenario chart', 0, 212, 168], [art, 6, 'Picture album', 1, 428, 168], [flow, 0, 'Flowchart', 3, 212, 256], [cut, 0, 'Cut content', 4, 428, 256]] : [[art, 0, 'Tutorial', 0, 320, 152], [art, 2, 'Main game', 1, 320, 224]]; back = () => { this.click(3); done(2); };
+      node.append(...items.map(([sprite, f, label, value, x, y]) => this.button(sprite, f, f + 1, x, y, label, () => done(value))), this.button(art, 8, 9, 320, extra ? 344 : 336, 'Back', () => done(2))); node.querySelectorAll('button')[at].focus();
+    }, { back: () => back(), move: extra && move, fade: [frames(10), frames(10)] });
+    return answer === 3 ? this.toFlowchart() : answer === 4 ? this.toCut() : answer;
   }
   // The flowchart, then the Extra menu again on its button; or a scene to read again (game.js), which puts the script waiting here aside.
   async toFlowchart() { const card = await this.flowchart(); if (!card) return this.mode(true, 2); this.game.replay(card); return new Promise(() => {}); }
+  // The same for Cut Content (cut.js) and a scene of it.
+  async toCut() { const scene = await cutContent(this); if (!scene) return this.mode(true, 3); this.game.replayCut(scene); return new Promise(() => {}); }
 
   // The pause menu. The game has none: this is its SYSTEM MENU with more plates, each 16 to the right of the last one and 27 below it, as there.
   // They stand in two ladders: the first seven, for the story, and the rest. For fingers and small windows the plates are larger, and the second ladder starts beside the title.
@@ -197,13 +219,15 @@ export class Screens {
     }).then(answer => { this.leave = this.again = null; return answer; });
   }
 
-  // A video watched from the pause menu, until it ends or the player has seen enough. The menu's music waits meanwhile.
+  // A video watched from the pause menu or Cut Content, until it ends or the player has seen enough. The menu's music waits meanwhile, and
+  // comes back too when the title or a save takes the place of a film under the pause menu (halt() in game.js, which calls `release`).
   film(src, label) {
-    const { sound } = this.game, v = place(el('video', { src, playsInline: true, volume: sound.level.music ** 2 }), 0, 0, 640, 448), node = el('div', { className: 'film' }, v); sound.hold(true, 'steady');
+    const { game } = this, { sound } = game, v = place(el('video', { src, playsInline: true, volume: sound.level.music ** 2 }), 0, 0, 640, 448), node = el('div', { className: 'film' }, v); sound.hold(true, 'steady');
+    let up = true; const outer = game.release, close = () => { if (!up) return; up = false; game.release = outer; v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); sound.hold(false, 'steady'); }; game.release = () => { close(); outer?.(); };
     return this.ask(node, done => {
       const shut = () => done(), fail = e => { if (e.name !== 'AbortError') { console.warn(`The video ${src} could not be played`); shut(); } }, cover = this.zone(0, 0, 640, 448, `${label}. Close`, shut, () => {});
       this.handlers[0].back = shut; this.handlers[0].move = () => {}; v.onended = shut; v.onerror = fail; node.append(cover); cover.focus({ preventScroll: true }); v.play().catch(fail);
-    }).finally(() => { v.onended = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); sound.hold(false, 'steady'); });
+    }).finally(close);
   }
 
   // The chapter result. Its art is on the stage, under the story map.
@@ -291,9 +315,13 @@ export class Screens {
     }, {});
   }
 
-  // Extra: every event picture seen so far, twelve to a page.
-  async album() {
-    const { game } = this, { list } = game.album, [bg, tags, bits, grid] = await this.load('AL_00', 'AL_02', 'AL_01', 'AL_03'), node = el('div'), pages = Math.ceil(list.length / 12), seen = i => game.album.seen.has(list[i][0]);
+  // Extra: every event picture seen so far, twelve to a page. Cut Content (cut.js) shows its pictures the same way, as a `set` of { list,
+  // title, name() }: all of them open, each fitted to its place whatever its size, and the pieces of one made of several are laid out
+  // together, on as many sheets as they need.
+  async album(set = null) {
+    const { game } = this, list = set?.list ?? game.album.list, [bg, tags, bits, grid] = await this.load('AL_00', 'AL_02', 'AL_01', 'AL_03'), node = el('div'), pages = Math.ceil(list.length / 12), seen = i => !!set || game.album.seen.has(list[i][0]);
+    const fit = (x, f, px, py, w, h, most) => { const k = Math.min(most, w / f.w, h / f.h); x.drawImage(f.img, px - f.w * k / 2, py - f.h * k / 2, f.w * k, f.h * k); }, main = s => s.frames.reduce((a, f) => (f.w * f.h > a.w * a.h ? f : a));
+    const text = el('div'), caption = this.words('', 0, 446, 16, 20, '#ffeecf', 'middle'); let told = null; if (set) { text.append(caption); this.ink(text); }
     let page = 0, at = 0, small = [], open = null, pressed = null, pulse = 0; const back = new Reel(bg, 0), put = (x, s, f, px, py) => { const g = s.frames[f]; x.drawImage(g.img, px + g.x, py + g.y, g.w, g.h); }, spot = k => [128 + 128 * (k % 4), 133 + 100 * Math.floor(k / 4)], count = () => Math.min(12, list.length - page * 12);
     const fetch_ = async () => { const p = page, pics = await Promise.all(Array.from({ length: count() }, (_, k) => (seen(p * 12 + k) ? game.art.load(list[p * 12 + k][1]).catch(() => null) : null))); if (p === page) small = pics; };
     const digits = (x, n, tens, ones) => { if (n > 9) put(x, tags, 10 + Math.floor(n / 10), tens, 58); put(x, tags, 10 + n % 10, ones, 58); };
@@ -302,29 +330,31 @@ export class Screens {
       const zones = Array.from({ length: 12 }, (_, k) => { const [x, y] = spot(k); return this.zone(x - 56, y - 44, 112, 88, '', () => view(k), () => { if (at !== k) { at = k; this.click(1); } stop(); }); });
       // One tab stop for the whole grid; the arrow keys move inside it.
       const stop = () => zones.forEach((z, k) => { z.tabIndex = k === at ? 0 : -1; }), table = el('div', { role: 'grid', ariaLabel: 'Pictures' }, ...[0, 4, 8].map(r => el('div', { role: 'row' }, ...zones.slice(r, r + 4).map(z => el('div', { role: 'gridcell' }, z)))));
-      const name = () => zones.forEach((z, k) => { const i = page * 12 + k; z.hidden = i >= list.length; z.setAttribute('aria-label', i < list.length ? `Picture ${i + 1}${seen(i) ? '' : ', not seen yet'}` : ''); z.parentNode.hidden = z.hidden; });
+      const name = () => zones.forEach((z, k) => { const i = page * 12 + k; z.hidden = i >= list.length; z.setAttribute('aria-label', i < list.length ? set ? list[i][0] : `Picture ${i + 1}${seen(i) ? '' : ', not seen yet'}` : ''); z.parentNode.hidden = z.hidden; });
       const focus = () => { stop(); zones[at].focus({ preventScroll: true }); };
       const press = (b, sound, then) => { if (pressed) return; pressed = b; this.click(sound); setTimeout(() => { pressed = null; then(); }, frames(8)); };
       const turn = by => { if (page + by < 0 || page + by >= pages) return; press(by < 0 ? 'before' : 'after', 14, async () => { page += by; while (at >= count()) at -= 4; small = []; name(); sides(); focus(); await fetch_(); }); };
       const leave = () => press('leave', 3, () => done(0)), before = shape(this.zone(163, 396, 96, 32, 'Previous page', () => turn(-1)), '3.5% 35%, 11% 10%, 97.5% 10%, 97.5% 96%, 11% 96%, 3.5% 75%'), after = shape(this.zone(381, 396, 96, 32, 'Next page', () => turn(1)), '2.5% 10%, 89% 10%, 96.5% 35%, 96.5% 75%, 89% 96%, 2.5% 96%'), quit = shape(this.zone(264, 396, 112, 32, 'Back', leave), '3% 10%, 97% 10%, 97% 96%, 3% 96%'), sides = () => { before.disabled = page === 0; after.disabled = page === pages - 1; };
       const view = async k => {
         at = k; const i = page * 12 + k; if (!seen(i)) { this.click(4); return; } if (open) return; this.click(11); open = { alpha: 0, by: 0.05 }; const sprite = await game.art.load(list[i][2]).catch(e => { console.warn(e.message); return null; });
-        if (!node.isConnected) return; if (!sprite) { open = null; this.click(4); return; } open.reel = new Reel(sprite, 0); // the album may have been left meanwhile; a picture that did not load can be asked for again
-        const shut = () => { if (!open || open.by < 0) return; this.click(3); open.by = -0.05; }, cover = this.zone(0, 0, 640, 448, `Picture ${i + 1}. Close`, shut, () => {}); for (const z of node.children) z.inert = true; node.append(cover); cover.focus(); this.handlers.push({ move: () => {}, back: shut }); open.end = () => { cover.remove(); for (const z of node.children) z.inert = false; this.handlers.pop(); open = null; focus(); };
+        if (!node.isConnected) return; if (!sprite) { open = null; this.click(4); return; } open.reel = new Reel(sprite, 0); open.sheets = set && sheets(sprite.frames); open.piece = 0; // the album may have been left meanwhile; a picture that did not load can be asked for again
+        const shut = () => { if (!open || open.by < 0) return; this.click(3); open.by = -0.05; }, pieces = open.sheets?.length ?? 1, step = by => { if (!open || open.by < 0 || open.piece + by < 0 || open.piece + by >= pieces) return false; this.click(1); open.piece += by; return true; };
+        const cover = this.zone(0, 0, 640, 448, set ? list[i][0] : `Picture ${i + 1}. Close`, () => { if (!step(1)) shut(); }, () => {}); for (const z of node.children) z.inert = true; node.append(cover); cover.focus(); this.handlers.push({ move: dir => step(dir === 'left' || dir === 'up' || dir === 'before' ? -1 : 1), back: shut, drag: { axis: 'x', step: 60, once: true, within: () => pieces > 1, go: step } }); open.end = () => { cover.remove(); for (const z of node.children) z.inert = false; this.handlers.pop(); open = null; focus(); };
       };
       const move = dir => {
         if (dir === 'before' || dir === 'after') return turn(dir === 'before' ? -1 : 1); const n = count(), row = at - at % 4; let to = at; if (dir === 'left') to = row + (at + 3) % 4; if (dir === 'right') to = row + (at + 1) % 4; if (dir === 'up') to = (at + 8) % 12; if (dir === 'down') to = (at + 4) % 12;
         if (to >= n) to = dir === 'left' ? n - 1 : dir === 'right' ? row : dir === 'up' ? to - 4 * Math.ceil((to - n + 1) / 4) : to % 4; if (to !== at) { this.click(1); at = to; } focus();
       };
       node.append(this.board((x, t) => {
-        back.advance(t); back.draw(x, 0, 0); put(x, grid, 0, 320, 233); put(x, tags, 0, 32, 8); put(x, tags, pressed === 'before' ? 3 : page ? 1 : 2, 163, 396); put(x, tags, pressed === 'after' ? 6 : page < pages - 1 ? 4 : 5, 381, 396); put(x, tags, pressed === 'leave' ? 8 : 7, 264, 396); put(x, tags, 9, 482, 40); digits(x, page + 1, 542, 558); digits(x, pages, 586, 602);
+        back.advance(t); back.draw(x, 0, 0); put(x, grid, 0, 320, 233); if (set) { const f = set.title.frames[2], k = Math.min(1, 300 / f.w); x.drawImage(f.img, 24, 8, f.w * k, f.h * k); } else put(x, tags, 0, 32, 8); put(x, tags, pressed === 'before' ? 3 : page ? 1 : 2, 163, 396); put(x, tags, pressed === 'after' ? 6 : page < pages - 1 ? 4 : 5, 381, 396); put(x, tags, pressed === 'leave' ? 8 : 7, 264, 396); put(x, tags, 9, 482, 40); digits(x, page + 1, 542, 558); digits(x, pages, 586, 602);
         pulse = (pulse + t * 0.05) % 2;
         for (let k = 0; k < count(); k++) {
-          const [px, py] = spot(k), s = small[k], have = seen(page * 12 + k); x.save(); if (k !== at) x.filter = 'brightness(.75)'; if (s) put(x, s, 0, px, py); else if (!have) put(x, bits, 0, px, py); x.restore();
+          const [px, py] = spot(k), s = small[k], have = seen(page * 12 + k); x.save(); if (k !== at) x.filter = 'brightness(.75)'; if (s) { if (set) fit(x, main(s), px, py, 100, 72, 1); else put(x, s, 0, px, py); } else if (!have) put(x, bits, 0, px, py); x.restore();
           if (k === at) { x.save(); x.filter = `brightness(${1 + (pulse < 1 ? pulse : 2 - pulse) * 0.6})`; put(x, bits, 2, px, py); x.restore(); }
         }
-        if (open?.reel) { open.alpha = clamp(open.alpha + open.by * (this.calm ? 20 : t), 0, 1); open.reel.advance(t); open.reel.draw(x, 0, 0, { alpha: open.alpha }); if (open.by < 0 && !open.alpha) open.end(); }
-      }), table, before, quit, after); name(); sides(); focus(); this.handlers[0].move = move; this.handlers[0].back = leave;
+        if (open?.reel) { open.alpha = clamp(open.alpha + open.by * (this.calm ? 20 : t), 0, 1); if (set) { x.globalAlpha = open.alpha; x.fillStyle = '#000'; x.fillRect(0, 0, 640, 448); for (const [f, px, py, w, h] of open.sheets[open.piece]) x.drawImage(f.img, px, py, w, h); x.globalAlpha = 1; } else { open.reel.advance(t); open.reel.draw(x, 0, 0, { alpha: open.alpha }); } if (open.by < 0 && !open.alpha) open.end(); }
+        if (set) { const i = page * 12 + at, n = open?.sheets?.length, now = `${set.name()}  ${list[i][0]}${n > 1 ? `  ${open.piece + 1}/${n}` : ''}`; if (told !== now) caption.textContent = told = now; }
+      }), ...(set ? [text] : []), table, before, quit, after); name(); sides(); focus(); this.handlers[0].move = move; this.handlers[0].back = leave;
       this.handlers[0].drag = { axis: 'x', step: 60, once: true, within: t => !open && node.contains(t), go: by => { turn(by); return true; } }; // a page a swipe, as Page Up and Page Down
     }, { fade: [frames(10), frames(20)] });
   }

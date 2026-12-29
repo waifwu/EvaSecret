@@ -1,5 +1,6 @@
 # Cuts web/fonts/noto-sans-jp-500.ttf, the Japanese the story and the main page are set in, out of Noto Sans JP:
-# the characters of assets/letters.ttf, the game's own typeface, and those of the main page's Japanese (lang="ja" in index.html).
+# the characters of assets/letters.ttf, the game's own typeface, those of the main page's Japanese (lang="ja" in index.html), and those of
+# the words of Extra's Cut Content (js/cut-words.js).
 # Run it from the project's folder after changing that text, with the variable font from fonts.google.com/noto/specimen/Noto+Sans+JP, kept in data_bin/fonts:
 #   python3 web/tools/japanese_font.py data_bin/fonts/NotoSansJP-VariableFont_wght.ttf
 # It needs fontTools. The same source gives the same file, byte for byte.
@@ -23,9 +24,10 @@ class Japanese(HTMLParser):
         if lang == 'ja' and tag not in ('script', 'style'): self.chars |= {ord(c) for c in data if ord(c) > 0x7f}
 
 page = Japanese(); page.feed(Path('web/index.html').read_text(encoding='utf-8'))
-chars = set(TTFont('web/assets/letters.ttf').getBestCmap()) | page.chars
+cut = {ord(c) for c in Path('web/js/cut-words.js').read_text(encoding='utf-8') if ord(c) >= 0x3000}  # Inter draws the Latin letters
+chars = set(TTFont('web/assets/letters.ttf').getBestCmap()) | page.chars | cut
 font = TTFont(sys.argv[1], recalcTimestamp=False)
-cut = subset.Subsetter(); cut.populate(unicodes=chars); cut.subset(font)
+subsetter = subset.Subsetter(); subsetter.populate(unicodes=chars); subsetter.subset(font)
 instantiateVariableFont(font, {'wght': 500}, inplace=True, updateFontNames=True)
 dest = Path('web/fonts/noto-sans-jp-500.ttf'); font.save(dest)
 made = TTFont(dest); assert not chars.difference(made.getBestCmap()), 'the source lacks some of the characters'
